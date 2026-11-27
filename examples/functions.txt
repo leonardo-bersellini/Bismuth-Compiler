@@ -1,0 +1,29 @@
+// This file is an example of a program which could be compiled by the bismuth-compiler
+
+// Compile with the command: "bismuth functions.txt -e functions.exe"
+
+// procedura (void)
+void procedure()
+{
+    int a = 10;
+    int b = 15;
+    int c = a + b;
+}
+
+int somma(int a, int b)
+{
+    return a + b;
+}
+
+const double global = 50.0;
+
+int main()
+{
+    // invocazione di funzioni
+
+    procedure();
+
+    somma(5, 6);
+
+    return 0;
+}

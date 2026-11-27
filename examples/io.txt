@@ -1,0 +1,87 @@
+// This file is an example of a program which could be compiled by the bismuth-compiler
+
+// Compile with the command: "bismuth io.txt -e io.exe"
+
+// Input and Output built-in functions examples
+
+int main()
+{
+    int a;
+double b;
+char[3] str;
+char c;
+bool t;
+
+print("\n-- valore int --\n");
+read a;
+print("il numero che hai inserito e':"); print(a);
+/*
+print("\n-- valore double --\n");
+read b;
+print("il numero che hai inserito e':"); print(b);
+*/
+print("\n-- valore char[2] --\n");
+read str[2];
+print("il numero che hai inserito e':"); print(str[2]);
+
+print("\n-- valore char --\n");
+read c;
+print("il numero che hai inserito e':"); print(c);
+
+print("\n-- valore bool--\n");
+read t;
+print("il numero che hai inserito e':"); print(t);
+
+int x = 5;
+    int y = 10;
+    print(x + y);
+    print("\n");
+
+    x = x + 1;
+    print(x);
+    print("\n");
+
+    double d = 3.14;
+    d = d * 2;
+    print(d);
+    print("\n");
+
+    print('c');
+    print("\n");
+
+    bool flag = true;
+    int counter = 0;
+
+    for (int i = 0; i < 5; i = i + 1) {
+        if (i == 3) {
+            flag = false;
+        }
+        counter = counter + i;
+    }
+
+    print(counter);
+    print("\n");
+
+    while (counter > 20) {
+        counter = counter - 5;
+        if (counter == 10) {
+            break;
+        }
+    }
+
+    print(counter);
+    print("\n");
+
+    if (flag) {
+        print("flag was true");
+    } else {
+        print("flag became false");
+    }
+    print("\n");
+
+    const int limit = 100;
+    print(limit);
+    print("\n");
+
+return 0;
+}

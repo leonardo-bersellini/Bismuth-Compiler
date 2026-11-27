@@ -1,0 +1,15 @@
+// This file is an example of an hello world program which could be compiled by bismuth
+
+// Compile with the command: "bismuth hello.txt -e hello.exe"
+
+int main()
+{
+    print("Hello, World!");
+
+    return 0;
+}
+
+// questo e' un commento!
+
+/* anche questo e' un commento
+ma su più linee */

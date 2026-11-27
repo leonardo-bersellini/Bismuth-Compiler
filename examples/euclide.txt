@@ -1,0 +1,21 @@
+// Program example for bismuth
+
+namespace math {
+    int gcd(int a, int b) {
+      while(a != b) {
+        if(a > b) { a = a - b; }
+        else { b = b - a; }
+      }
+      return a;
+    }
+
+    int[4] values = [48, 18, 100, 75];
+}
+
+int main() {
+    for(int i = 0; i < 3; i += 1) {
+        print(math::gcd(math::values[i], math::values[i+1]));
+        print("\n");
+    }
+    return 0;
+}
