@@ -67,7 +67,6 @@ The project is continuously evolving, becoming progressively more complete and r
 **To use the compiler** (pre-built release)
 
 - No particular requirements — the release package includes the required linker and runtime libraries
-- Windows 64-bit is the only supported os
 
 **To build from source / contribute**
 - LLVM 18.1.8
