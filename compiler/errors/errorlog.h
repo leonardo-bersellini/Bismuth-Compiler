@@ -27,7 +27,7 @@ public:
     ErrorLog();
 
     void addError(const std::string& message, TextPosition position /*= {-1,-1}*/);
-    void addWarning(const std::string& message);
+    void addWarning(const std::string& message, TextPosition position);
 
     bool hasErrors() const;
     void printErrors() const;

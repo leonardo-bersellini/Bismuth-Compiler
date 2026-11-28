@@ -26,11 +26,12 @@ void ErrorLog::addError(const std::string &message, TextPosition position)
  * Aggiunge un warning alla lista interna
  */
 
-void ErrorLog::addWarning(const std::string& message)
+void ErrorLog::addWarning(const std::string& message, TextPosition position)
 {
     LogEntry w;
     w.type = LogType::Warning;
     w.message = message;
+    w.position = position;
 
     addEntry(w);
 } 

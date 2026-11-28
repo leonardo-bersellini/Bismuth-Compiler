@@ -42,7 +42,7 @@ void RecoveryHandler::synchronize(const std::vector<TokenType>& syncPoints)
     }
 
     if(m_tokens.at(m_index).type == TokenType::EndOfFile) {
-        errorLog->addWarning("error recovery failed: next errors may be unreliable");
+        errorLog->addWarning("error recovery failed: next errors may be unreliable", m_tokens.at(m_index).position);
     }
 
     m_index++;
@@ -59,7 +59,7 @@ void RecoveryHandler::synchronize(const std::vector<TokenType>& syncPoints)
 void RecoveryHandler::skipToken() 
 {
     if(m_tokens.at(m_index + 1).type == TokenType::EndOfFile) {
-        errorLog->addWarning("error recovery failed: next errors may be unreliable");
+        errorLog->addWarning("error recovery failed: next errors may be unreliable",  m_tokens.at(m_index).position);
     }
 
     m_index++;

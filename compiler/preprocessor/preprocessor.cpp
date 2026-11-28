@@ -75,7 +75,7 @@ std::vector<Token> PreProcessor::processFile(const std::string& path)
 
     //stack: segnala includes circolari
     if(std::ranges::find(m_fileStack, *resolved) != m_fileStack.end()) {
-        m_errorLog->addWarning(std::string("circular include, ignoring directive for file: ") + *resolved);
+        m_errorLog->addWarning(std::string("circular include, ignoring directive for file: ") + *resolved, TextPosition(0, 0, m_fileStack.back()));
         return output;
     }
     m_fileStack.push_back(*resolved);
