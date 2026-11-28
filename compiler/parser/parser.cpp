@@ -9,7 +9,7 @@ Parser::Parser()
     : recoveryHandler(errorLog, tokens, currentPos)
 {}
 
-Token Parser::peek(int offset) const
+const Token& Parser::peek(std::size_t offset) const
 {
     int position = currentPos + offset;
     if(isAtEnd(position)) return tokens.back();
@@ -56,8 +56,7 @@ bool Parser::expect(TokenType type, bool applyGhostRecovery) {
     } else {
         Token t;
         t.type = type;
-        errorLog->addError("Expected " + typeToString(t.type) + " before " + typeToString(peek().type),
-                           tokens.at(currentPos).position);
+        errorLog->addError("Expected " + typeToString(t.type) + " before " + typeToString(peek().type), peek().position);
 
         //recovery di default
         if(applyGhostRecovery) {
@@ -158,7 +157,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         if(peek(1).type == TokenType::TypeKeyword) {
             return parseDeclarationStmt(true);
         } else {
-            errorLog->addError("expected declaration after const keyword", tokens.at(currentPos).position);
+            errorLog->addError("expected declaration after const keyword", peek().position);
             advance(); //consuma const
         }
     }
@@ -261,7 +260,7 @@ std::unique_ptr<Stmt> Parser::parseScopeStmt()
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected '}' before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected '}' before end of file", peek().position);
     } else {
         bool closed = expect(TokenType::RBrace);
 
@@ -325,7 +324,7 @@ Type Parser::parseArrayType()
         return Type{arr};
         
     } else {
-        errorLog->addError("expected a numeric expression as array size identifier", tokens.at(currentPos).position);
+        errorLog->addError("expected a numeric expression as array size identifier", peek().position);
         recoveryHandler.synchronize({TokenType::Semicolon});
         return Type(PrimitiveType::Error);
     }
@@ -360,7 +359,7 @@ QualifiedName Parser::resolveQualifiedName()
         advance(); //consuma ::
 
         if(!check(TokenType::Identifier)) {
-            errorLog->addError("expected identifier after '::' in qualified name");
+            errorLog->addError("expected identifier after '::' in qualified name", peek().position);
             break;
         }
 
@@ -461,7 +460,7 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
     std::string identifier = peek().lexeme; // consuma nome funzione
     bool valid = expect(TokenType::Identifier);
 
-    if(returnType.isError()) errorLog->addError("error: returning <errortype> in function: " + identifier);
+    if(returnType.isError()) errorLog->addError("error: returning <errortype> in function: " + identifier, peek().position);
     if(!valid) {
         recoveryHandler.synchronize({TokenType::TypeKeyword});
         return make_unique_stmt<ErrorStmt>();
@@ -678,17 +677,17 @@ std::unique_ptr<Stmt> Parser::parseSwitchStmt()
                 _switch->_default = std::move(parseDefaultStmt());
                 foundDefault = true;
             } else {
-                errorLog->addError("invalid second default in switch", tokens.at(currentPos).position);
+                errorLog->addError("invalid second default in switch", peek().position);
             }
         }
         else {
-            errorLog->addError("invalid word in stmt body: " + typeToString(peek().type));
+            errorLog->addError("invalid word in stmt body: " + typeToString(peek().type), peek().position);
             return make_unique_stmt<ErrorStmt>();
         }
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected '}' before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected '}' before end of file", peek().position);
     } else {
         bool closed = expect(TokenType::RBrace, true);
 
@@ -726,7 +725,7 @@ std::unique_ptr<CaseStmt> Parser::parseCaseStmt()
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected case, default stmt or close brace before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected case, default stmt or close brace before end of file", peek().position);
     }
 
     if(check(TokenType::CaseKeyword)) {
@@ -758,11 +757,11 @@ std::unique_ptr<DefaultStmt> Parser::parseDefaultStmt()
     }
 
     if(isAtEnd()) {
-        errorLog->addError("expected '}' to close switch stmt before end of file", tokens.at(currentPos).position);
+        errorLog->addError("expected '}' to close switch stmt before end of file", peek().position);
     }
 
     if(check(TokenType::CaseKeyword)) {
-        errorLog->addError("invalid case stmt in default", tokens.at(currentPos).position);
+        errorLog->addError("invalid case stmt in default", peek().position);
     }
 
     return _default;
@@ -884,7 +883,7 @@ std::unique_ptr<Expr> Parser::parseAssignment()
     auto parseAssign = [&]() -> std::unique_ptr<Expr> 
     {
         if(!target->isLValue()) {
-            errorLog->addError("could not resolve an assignment on an expression which is not an lvalue");
+            errorLog->addError("could not resolve an assignment on an expression which is not an lvalue", peek().position);
             recoveryHandler.synchronize({TokenType::Semicolon});
             return make_unique_expr<ErrorExpr>();
         }

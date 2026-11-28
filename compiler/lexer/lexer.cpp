@@ -46,7 +46,7 @@ bool Lexer::isAlpha(const char& c) const {
 
 char Lexer::peek(int offset) const
 {
-    int position = indexPos + offset;
+    std::size_t position = indexPos + offset;
     if(isAtEnd(position)) return char('\0');
     return buffer.at(position);
 }

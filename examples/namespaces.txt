@@ -1,0 +1,48 @@
+// This file is an example of a program which could be compiled by the bismuth-compiler
+
+// Compile with the command: "bismuth namespaces.txt -e namespaces.exe"
+
+namespace math
+{
+    int abs(int a) {
+        if(a > 0) return a;
+        else return -a;
+    }
+
+    int sum(int a, int b) {return a+b;}
+}
+
+namespace A 
+{
+   int FuncA() { 
+       print("function A"); print("\n");
+       return 0;
+   }
+   
+   namespace nested
+   {
+       void FuncB() {
+           print("function B"); print("\n");
+       }
+   }
+
+   bool s = true;
+   double c = 34.1;
+}
+
+int main() 
+{
+    print("namespaces modules!");
+    print("\n");
+
+    int a = -34;
+    print("abs of -34: ");
+    print(math::abs(a));
+
+    A::FuncA();
+    A::nested::FuncB();
+
+    bool t = A::s;
+
+    return 0;
+}

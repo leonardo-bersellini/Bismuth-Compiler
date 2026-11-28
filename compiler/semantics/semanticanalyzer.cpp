@@ -43,7 +43,7 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
     }
 
     if(!winmain_found) {
-        this->errorLog->addError("could not find winmain entrance for program", program.statements.at(0)->position);
+        this->errorLog->addError("could not find main entrance for program", program.statements.at(0)->position);
         return;
     }
 

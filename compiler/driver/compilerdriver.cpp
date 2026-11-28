@@ -106,7 +106,7 @@ int CompilerDriver::run(int argc, char* argv[])
 }
 
 /*
- * Questa funzione si occupa di inizializzare la classe qt QCommandLineParser,
+ * Questa funzione si occupa di inizializzare la classe CommandLineParser,
  * (utilizzata come parser degli argomenti a riga di comando), con i flag e gli argomenti
  * posizionali conservati nelle tabelle delle flag, in flags.h
  */

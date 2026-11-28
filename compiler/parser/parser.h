@@ -27,7 +27,7 @@ private:
     ErrorLog* errorLog;
     RecoveryHandler recoveryHandler;
 
-    Token peek(int offset = 0) const;
+    const Token& peek(std::size_t offset = 0) const;
     Token advance();
 
     bool isAtEnd() const;
