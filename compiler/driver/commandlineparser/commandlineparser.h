@@ -4,6 +4,9 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <iostream>
+
+static const int short_flag_size = 2; //sotto N caratteri i flag sono short
 
 struct CommandLineOption
 {
@@ -53,7 +56,6 @@ private:
     std::string applicationVersion;
     bool versionOptionAdded = false;
     bool helpOptionAdded = false;
-    const int short_flag_size = 2; //sotto N caratteri i flag sono short
 
     std::vector<CommandLineOption> options;
     std::unordered_map<std::string, std::size_t> nameToOptionIndex; 
