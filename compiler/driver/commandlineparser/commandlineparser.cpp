@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <algorithm>
 
+#include "utils/pretty_print/commandline.h"
+
 void CommandLineParser::setApplicationDescription(const std::string& description)
 {
     applicationDescription = description;
@@ -42,20 +44,22 @@ void CommandLineParser::reportError(const std::string& message) const
 
 void CommandLineParser::printHelp() const
 {
-    if (!applicationDescription.empty()) {
+    printBsmLogo();
+
+    if(!applicationDescription.empty()) {
         std::cout << applicationDescription << "\n" << std::endl;
     }
 
     std::cout << "Usage:";
-    for (const PositionalArgument& pos : positionalArgumentDefs) {
+    for(const PositionalArgument& pos : positionalArgumentDefs) {
         std::cout << " <" << pos.name << ">";
     }
-    if (!options.empty() || helpOptionAdded || versionOptionAdded) {
+    if(!options.empty() || helpOptionAdded || versionOptionAdded) {
         std::cout << " [options]";
     }
     std::cout << "\n" << std::endl;
 
-    if (!positionalArgumentDefs.empty()) {
+    if(!positionalArgumentDefs.empty()) {
         std::cout << "Arguments:\n";
         for (const PositionalArgument& pos : positionalArgumentDefs) {
             std::cout << "  " << pos.name << "\t" << pos.description << std::endl;
@@ -65,27 +69,23 @@ void CommandLineParser::printHelp() const
 
     std::cout << "Options:\n";
 
-    if (helpOptionAdded) {
-        std::cout << "  -h, --help\tMostra questo messaggio di aiuto\n";
-    }
-    if (versionOptionAdded) {
-        std::cout << "  -v, --version\tMostra la versione dell'applicazione\n";
+    // indentation + max_length della stringa di opzioni (es: "-h, --help")
+    const std::size_t spacer = 23;
+
+    if(helpOptionAdded) 
+    {
+        CommandLineOption h(std::vector<std::string>{"h", "help"}, "Display this help message");
+        printOption(h, spacer);
     }
 
+    if(versionOptionAdded) 
+    {
+        CommandLineOption v(std::vector<std::string>{"v", "version"}, "Prints the application version");
+        printOption(v, spacer);
+    }
+    
     for (const CommandLineOption& opt : options) {
-        std::cout << "  ";
-        for (std::size_t i = 0; i < opt.names.size(); ++i) 
-        {
-            std::string prefix = (opt.names[i].size() > short_flag_size) ? "--" : "-";
-            std::cout << prefix << opt.names[i];
-            if (i + 1 < opt.names.size()) {
-                std::cout << ", ";
-            }
-        }
-        if (!opt.valueName.empty()) {
-            std::cout << " <" << opt.valueName << ">";
-        }
-        std::cout << "\t" << opt.description << std::endl;
+        printOption(opt, spacer);
     }
 }
 
