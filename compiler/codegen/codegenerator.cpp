@@ -678,10 +678,16 @@ void CodeGenerator::generateFunctionStmt(const FunctionStmt *st)
 
     generateStmt(st->body.get());
 
-    //le funzioni void possono terminare senza return esplicito
-    if(!Builder.GetInsertBlock()->getTerminator()) {
+    //controllo dei terminatori
+    //una funzione void può terminare senza return (aggiunta di un return void nell'ir)
+    //una funzione non-void, per controllo semantico, ritorna in tutti i casi anche senza un 
+    //return come terminatore e quindi si può aggiungere un unreachable come terminatore esplicito
+    if(!Builder.GetInsertBlock()->getTerminator()) 
+    {
         if(st->returnType.is(PrimitiveType::Void))
             Builder.CreateRetVoid();
+        else 
+            Builder.CreateUnreachable();
     }
 
     scopeStack.pop();
