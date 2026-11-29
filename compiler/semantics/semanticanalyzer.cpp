@@ -269,8 +269,8 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
 
     // ogni funzione non-void deve avere un return valido per ogni path
     if(!s->returnType.is(PrimitiveType::Void) && !allPathsReturn(s->body.get())) {
-        errorLog->addError("not all code paths return a value in function " + s->name, s->position);
-    }
+        errorLog->addError("not all code paths return a value in non-void function " + s->name, s->position);
+    } 
 
     analyzeStmt(s->body.get());
 
@@ -815,23 +815,45 @@ ExprAnalysisResult SemanticAnalyzer::analyzeBinaryOperation(const BinaryExpr *ex
 /*
  * Questa funzione controlla ricorsivamente che ogni percorso possibile di uno stmt
  * finisca in qualche modo con un ritorno valido.
+ * Gli unici stmt controllati sono quelli che garantiscono un return. 
  */
 
 bool SemanticAnalyzer::allPathsReturn(const Stmt* stmt) const
 {
-    if(auto d = dynamic_cast<const ReturnStmt*>(stmt)) {
+    if(dynamic_cast<const ReturnStmt*>(stmt)) {
         return true;
     }
-    else if(auto d = dynamic_cast<const BlockStmt*>(stmt)) {
+
+    if(auto d = dynamic_cast<const BlockStmt*>(stmt)) {
         for(const auto& st : d->statements) {
             if(allPathsReturn(st.get())) return true;
         }
     }
-    else if(auto d = dynamic_cast<const IfStmt*>(stmt)) {
+
+    if(auto d = dynamic_cast<const IfStmt*>(stmt)) {
         bool thenB = allPathsReturn(d->thenBranch.get());
         bool elseB = allPathsReturn(d->elseBranch.get());
 
         if(thenB && elseB) return true;
+    }
+    
+    if(auto d = dynamic_cast<const SwitchStmt*>(stmt)) {
+        // senza default non si copre ogni caso
+        if(!allPathsReturn(d->_default.get())) return false;
+
+        // ogni case deve ritornare 
+        for(const auto& c : d->cases) 
+        {
+            bool caseReturns = false;
+            for(const auto& st : c->body) {
+                if(allPathsReturn(st.get())) {
+                    caseReturns = true;
+                    break;
+                }
+            }
+            if(!caseReturns) return false;
+        }
+        return true;
     }
 
     return false;
