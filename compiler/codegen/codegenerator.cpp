@@ -1279,7 +1279,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         }
 
         return ExprGenResult {
-            Builder.CreateCall(callee, args, func_name),
+            Builder.CreateCall(callee, args),
             getType(callee->getReturnType())
         };
     }
