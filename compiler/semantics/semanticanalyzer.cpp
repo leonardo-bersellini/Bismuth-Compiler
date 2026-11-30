@@ -431,10 +431,18 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
 
     for(const auto& st : s->body)
     {
-        if(auto d = dynamic_cast<const DeclarationStmt*>(st.get()))
+        if(auto d = dynamic_cast<const NamespaceStmt*>(st.get()))
         {
             if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
-                errorLog->addError("redeclaration of symbol: " + s->name + "::" + d->name, s->position);
+                errorLog->addError("redeclaration of symbol as namespace: " + d->name, d->position);
+                continue;
+            }
+            analyzeNamespace(d);
+        }
+        else if(auto d = dynamic_cast<const DeclarationStmt*>(st.get()))
+        {
+            if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
+                errorLog->addError("redeclaration of symbol: " + s->name + "::" + d->name, d->position);
                 continue;
             } else {
                 namespaceTable->declareSymbol(d->name, Symbol(VariableSymbol(d->type, d->isConst)));
@@ -445,11 +453,11 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
         else if(auto d = dynamic_cast<const FunctionStmt*>(st.get()))
         {
             if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
-                errorLog->addError("redeclaration of function: " + d->name, s->position);
+                errorLog->addError("redeclaration of function: " + d->name, d->position);
                 continue;
             } else {
                 std::vector<Type> paramTypes;
-                for(const auto p : d->params) {
+                for(const auto& p : d->params) {
                     paramTypes.push_back(p.type);
                 }
                 namespaceTable->declareSymbol(d->name, Symbol(FunctionSymbol(d->returnType, paramTypes)));
@@ -458,7 +466,7 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
             analyzeStmt(d);
         }
         else {
-            errorLog->addError("invalid statement in namespace definition", s->position);
+            errorLog->addError("invalid statement in namespace definition", st->position);
         }
     }
 
