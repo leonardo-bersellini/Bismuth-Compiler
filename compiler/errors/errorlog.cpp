@@ -6,6 +6,8 @@
 #include "utils/ansi/ansi.h"
 namespace clr = ansi::color;
 
+#include "diagnostic/diagnostic.h"
+
 ErrorLog::ErrorLog() {}
 
 /*
@@ -71,18 +73,7 @@ bool ErrorLog::hasWarnings() const
 
 void ErrorLog::printEntry(const LogEntry& e) const 
 {
-    std::cout << clr::yellow;
-    std::cout << e.position.source_file << ":(" << e.position.line << ":" << e.position.column << "): ";
-    std::cout << clr::reset;
-
-    if(e.type == LogType::Error) 
-    {
-        std::cout << clr::red << "error: " << clr::reset << e.message << std::endl;
-    }
-    else if(e.type == LogType::Warning)
-    {
-        std::cout << clr::yellow << "warning: " << clr::reset << e.message << std::endl;
-    }
+    print_diagnostic(e, m_sourceManager);
 }
 
 void ErrorLog::printErrors() const {
