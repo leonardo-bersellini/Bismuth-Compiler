@@ -26,7 +26,7 @@ void SourceManager::addIncludeDirectory(const std::string& path)
 }
 
 /*
- * Legge il contenuto di un file. 
+ * Legge il contenuto di un file, salvandolo in una mappa interna di cache.
  * Ritorna un valore nullopt se il file passato non è valido oppure non è leggibile.
  */
 
@@ -36,11 +36,46 @@ std::optional<std::string> SourceManager::getFileContent(const fs::path& path)
 
     if(!in) return std::nullopt;
 
+    //cache
+    if(m_sources.contains(path)) return m_sources[path].getAll();
+
     std::stringstream buffer;
     buffer << in.rdbuf();
 
+    m_sources.insert({path, source_code(buffer.str())});
+
     return buffer.str();
 }
+
+/*
+ * Ritorna il contenuto salvato internamente di un file di codice precedentemente letto.
+ * Accetta il path risolto del file come parametro, che corrisponde alla chiave con la quale
+ * è stato salvato il file internamente.
+ * Ritorna un valore nullopt se il file non esiste nella table interna.
+ */
+
+std::optional<std::string> SourceManager::getSourceCode(const std::string& file)
+{
+    fs::path p(file);
+
+    if(!m_sources.contains(p)) return std::nullopt;
+
+    return m_sources[p].getAll();
+}
+
+#include <iostream>
+
+// variante che legge solo una line del codice sorgente richiesto.
+std::optional<std::string> SourceManager::getSourceCode(const std::string& file, const std::size_t line)
+{
+    fs::path p(file);
+
+    if(!m_sources.contains(p)) return std::nullopt;
+    if(line > m_sources[p].lines.size()) return std::nullopt;
+
+    return m_sources[p].lines[line-1];
+}
+
 
 /*
  * Risolve il percorso scritto in una direttiva di include, trasformandolo nel percorso assoluto

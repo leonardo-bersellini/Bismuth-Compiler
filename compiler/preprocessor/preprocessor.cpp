@@ -23,9 +23,10 @@
  * alla fine.
  */
 
-std::vector<Token> PreProcessor::process(const std::string& mainFile, ErrorLog& errorLog)
+std::vector<Token> PreProcessor::process(const std::string& mainFile, ErrorLog& errorLog, SourceManager& sm)
 {
     m_errorLog = &errorLog;
+    m_sourceManager = &sm;
 
     m_fileStack.clear();
 
@@ -44,7 +45,7 @@ std::vector<Token> PreProcessor::process(const std::string& mainFile, ErrorLog& 
 
 void PreProcessor::addIncludeDir(const std::string& dir)
 {
-    this->m_sourceManager.addIncludeDirectory(dir);
+    this->m_sourceManager->addIncludeDirectory(dir);
 }
 
 /*
@@ -60,14 +61,14 @@ std::vector<Token> PreProcessor::processFile(const std::string& path)
 
     //risoluzione del path: path assoluto tramite include dirs
     const std::string includingFile = m_fileStack.empty() ? "" : m_fileStack.back();
-    const auto resolved = m_sourceManager.resolvePath(path, includingFile);
+    const auto resolved = m_sourceManager->resolvePath(path, includingFile);
     
     if(!resolved) {
         m_errorLog->addError(std::string("could not find included file: ") + path, TextPosition(0, 0, m_fileStack.back()));
         return output;
     }
 
-    const auto content = m_sourceManager.getFileContent(*resolved);
+    const auto content = m_sourceManager->getFileContent(*resolved);
     if(!content) {
         m_errorLog->addError(std::string("could not access to included file: ") + *resolved, TextPosition(0, 0, m_fileStack.back()));
         return output;

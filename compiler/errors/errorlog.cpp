@@ -71,7 +71,9 @@ bool ErrorLog::hasWarnings() const
 
 void ErrorLog::printEntry(const LogEntry& e) const 
 {
+    std::cout << clr::yellow;
     std::cout << e.position.source_file << ":(" << e.position.line << ":" << e.position.column << "): ";
+    std::cout << clr::reset;
 
     if(e.type == LogType::Error) 
     {

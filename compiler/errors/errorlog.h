@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/tokens.h" //TextPosition
+#include "sourcemanager/sourcemanager.h"
 
 enum class LogType 
 {
@@ -25,6 +26,7 @@ class ErrorLog
 {
 public:
     ErrorLog();
+    ErrorLog(SourceManager& sm) : m_sourceManager(&sm) {}
 
     void addError(const std::string& message, TextPosition position /*= {-1,-1}*/);
     void addWarning(const std::string& message, TextPosition position);
@@ -42,6 +44,8 @@ public:
 
 private:
     std::vector<LogEntry> entries;
+
+    SourceManager* m_sourceManager;
 
     void addEntry(LogEntry& entry);
     void printEntry(const LogEntry& entry) const;

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.15.10
+    VERSION 0.15.11
     LANGUAGES CXX
     DESCRIPTION "Bismuth: compilatore sviluppato in C++ e LLVM"
 )
@@ -62,10 +62,11 @@ add_library(BismuthCore STATIC
   compiler/errors/recovery/recoveryhandler.cpp 
   compiler/errors/recovery/recoveryhandler.h
 
+  compiler/sourcemanager/sourcemanager.h
+  compiler/sourcemanager/sourcemanager.cpp
+
   compiler/preprocessor/preprocessor.h
   compiler/preprocessor/preprocessor.cpp
-  compiler/preprocessor/sourcemanager/sourcemanager.h
-  compiler/preprocessor/sourcemanager/sourcemanager.cpp
 
   compiler/lexer/lexer.cpp 
   compiler/lexer/lexer.h
