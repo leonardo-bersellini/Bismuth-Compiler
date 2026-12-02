@@ -49,21 +49,25 @@ void print_diagnostic(const LogEntry& e, SourceManager* sm)
     // messaggio
     std::cout << e.message << std::endl;
 
-
     // render source code
+    if(e.position.source_file.empty()) return;
+
     std::string spacer(4, ' ');
 
     std::optional<std::string> source_line = sm->getSourceCode(e.position.source_file, e.position.line);
     if(!source_line) throw std::runtime_error("sourcemanager returned nullopt value");
 
     // line |   sorce-code
-    std::cout << spacer << e.position.line << "|" << spacer;
+    std::cout << spacer << e.position.line << " |" << spacer;
     std::cout << *source_line << std::endl;
 
     //      |         ^  (indicatore di errore)
     std::size_t l = std::to_string(e.position.line).length(); //spazi occupati dal valore "line"
-    std::cout << spacer << std::string(l, ' ') << "|" << spacer;
-    std::cout << std::string(e.position.column-2, ' ') << "^" << std::endl;
+    std::cout << spacer << std::string(l, ' ') << " |" << spacer;
+
+    if(e.position.column < 1) std::cout << "^" << std::endl;
+    else  
+        std::cout << std::string(e.position.column-1, ' ') << "^" << std::endl;
 
     return;
 }
