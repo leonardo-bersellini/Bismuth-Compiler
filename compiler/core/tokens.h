@@ -45,6 +45,7 @@ enum class TokenType {
     NamespaceKeyword,
     PrintKeyword,
     InputKeyword,
+    StructKeyword,
 
     SwitchKeyword,
     CaseKeyword,

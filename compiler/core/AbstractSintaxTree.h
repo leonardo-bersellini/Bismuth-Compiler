@@ -237,6 +237,12 @@ public:
     std::unique_ptr<Expr> target;
 };
 
+class StructStmt : public Stmt {
+public:
+    std::string name;
+    std::vector<std::unique_ptr<Stmt>> members;
+};
+
 class ErrorStmt : public Stmt {
 public:
     //void, placeholder per error stmt

@@ -219,6 +219,10 @@ std::unique_ptr<Stmt> Parser::parseStatement()
     {
         return parseInputStmt();
     }
+    else if(check(TokenType::StructKeyword))
+    {
+        return parseStructStmt();
+    }
     else {
         // Espressione
 
@@ -835,6 +839,41 @@ std::unique_ptr<Stmt> Parser::parseInputStmt()
     read->target = std::move(expr);
 
     return read;
+}
+
+/*
+ * Esegue il parsing della dichiarazione di una struttura.
+ * Questa dichiarazione corrisponde alla creazione di un prototipo.
+ */
+
+std::unique_ptr<Stmt> Parser::parseStructStmt()
+{
+    advance(); //consuma keyword
+    
+    std::string name = peek().lexeme;
+    bool valid = expect(TokenType::Identifier);
+
+    if(!valid) {
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RBrace});
+        return make_unique_stmt<ErrorStmt>();
+    }
+
+    expect(TokenType::LBrace, true);
+    std::unique_ptr<StructStmt> structstmt = make_unique_stmt<StructStmt>();
+    structstmt->name = std::move(name);
+
+    while(!check(TokenType::RBrace) && !isAtEnd()) {
+        structstmt->members.push_back(std::move(parseStatement()));
+    }
+    
+    if(isAtEnd()) {
+        errorLog->addError("expected '}' in struct definition before end of file", peek().position);
+        return make_unique_stmt<ErrorStmt>();
+    }
+    expect(TokenType::RBrace);
+    expect(TokenType::Semicolon, true);
+
+    return structstmt;
 }
 
 /**

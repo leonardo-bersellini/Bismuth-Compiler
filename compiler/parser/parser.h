@@ -62,6 +62,7 @@ private:
     std::unique_ptr<Stmt> parseNamespaceStmt();
     std::unique_ptr<Stmt> parsePrintStmt();
     std::unique_ptr<Stmt> parseInputStmt();
+    std::unique_ptr<Stmt> parseStructStmt();
     
 
     std::unique_ptr<Expr> parseExpr();
