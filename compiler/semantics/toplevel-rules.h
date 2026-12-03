@@ -9,11 +9,12 @@
 
 #include "core/AbstractSintaxTree.h"
 
-inline const std::array<std::type_index, 3> valid_global_stmts = 
+inline const std::array<std::type_index, 4> valid_global_stmts = 
 {
     typeid( DeclarationStmt ), 
     typeid( FunctionStmt    ),
     typeid( NamespaceStmt   ),
+    typeid( StructStmt      ),
 };
 
 inline const std::array<std::string, 5> valid_winmain_identifiers = 

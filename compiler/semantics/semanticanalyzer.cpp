@@ -172,6 +172,12 @@ void SemanticAnalyzer::analyzeStmt(const Stmt *stmt)
         analyzeInput(s);
     }
 
+    // Struct Declaration
+    else if(auto s = dynamic_cast<const StructStmt*>(stmt))
+    {
+        analyzeStruct(s);
+    }
+
     // Errore
     else if(auto s = dynamic_cast<const ErrorStmt*>(stmt))
     {
@@ -528,6 +534,49 @@ void SemanticAnalyzer::analyzeInput(const InputStmt* s)
         errorLog->addError("read function (get-input) is not yet implemented for double types", s->position);
         return;
     }
+
+    return;
+}
+
+/*
+ * Analisi di uno stmt di dichiarazione di una struct.
+ * La dichiarazione andrà a formare un prototipo, aggiunto alla lista interna.
+ */
+
+void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
+{
+    if(!scopeStack.isGlobalScope()) {
+        errorLog->addError("struct definition is only allowed at top-level", s->position);
+        return;
+    }
+    
+    StructPrototype p;
+    p.name = s->name;
+
+    if(prototypes.contains(s->name)) {
+        errorLog->addError("redefinition of struct prototype \'" + s->name + "\'", s->position);
+        return;
+    }
+
+    scopeStack.push();
+
+    for(const auto& st : s->members)
+    {
+        if(auto d = dynamic_cast<const DeclarationStmt*>(st.get())) {
+            analyzeDeclaration(d);
+            p.members.push_back(StructMember{
+                d->name, 
+                Symbol{VariableSymbol(d->type, d->isConst)}
+            });
+        }
+        else {
+            errorLog->addError("invalid stmt in struct definition", st->position);
+            continue;
+        }
+    }
+    scopeStack.pop();
+
+    prototypes.add(p);
 
     return;
 }
