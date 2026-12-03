@@ -10,7 +10,7 @@
 
 #include "utils/stack/scope_stack.h"
 #include "utils/namespace/namespace.h"
-#include "utils/struct/struct_prototypes.h"
+#include "utils/struct/struct_registry.h"
 
 // struttura di ritorno dell'analisi delle espressioni, racchiude i dati di analisi
 struct ExprAnalysisResult {
@@ -31,9 +31,6 @@ public:
 private:
     // Permette una lista di scope diversi, insieme di tabelle dei simboli
     scope_stack<std::string, Symbol> scopeStack; 
-
-    // Lista dei prototipi definiti, utilizzati per la creazione di istanze
-    StructPrototypeList prototypes;
     
     // Funzione corrente (se esiste)
     const FunctionSymbol* currentFunction = nullptr; 

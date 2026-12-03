@@ -553,7 +553,7 @@ void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
     StructPrototype p;
     p.name = s->name;
 
-    if(prototypes.contains(s->name)) {
+    if(structTable().contains(s->name)) {
         errorLog->addError("redefinition of struct prototype \'" + s->name + "\'", s->position);
         return;
     }
@@ -576,7 +576,7 @@ void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
     }
     scopeStack.pop();
 
-    prototypes.add(p);
+    structTable().add(p);
 
     return;
 }
