@@ -159,6 +159,24 @@ llvm::Type* CodeGenerator::getLLVMType(const Type &type)
         [this](const ArrayType& a) -> llvm::Type* {
             return llvm::ArrayType::get(getLLVMType(Type(a.elementType)), a.size);
         },
+        [this](const StructType& s) -> llvm::Type* {
+            // se il tipo esiste già nel contesto viene restituito (evita duplicazione)
+            llvm::StructType* sTy = llvm::StructType::getTypeByName(Context, s._typename);
+            if(sTy) return sTy;
+
+            const StructPrototype* proto = structTable().find(s._typename);
+            if(!proto) throw std::runtime_error("unknown struct type: " + s._typename);
+
+            //creazione del tipo llvm::StructType senza corpo
+            llvm::StructType* st = llvm::StructType::create(Context, s._typename);
+
+            std::vector<llvm::Type*> members;
+            for(const StructMember& m : proto->members)
+                members.push_back(getLLVMType(m.getType()));
+
+            st->setBody(members);
+            return st;
+        }
     }, type.category);
 }
 
@@ -969,6 +987,9 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
             }
             return false;
         },
+        [&](const StructType& s) -> bool {
+            return false;
+        }
     }, expr.type.category);
 
     if(!handled) {
@@ -1033,6 +1054,9 @@ void CodeGenerator::generateInputStmt(const InputStmt* st)
             switch(a.elementType) {
                 case PrimitiveType::Char:   getInputString(targetAddr, a.size); return true;
             }
+            return false;
+        },
+        [&](const StructType& s) -> bool {
             return false;
         }
     }, targetType.category);

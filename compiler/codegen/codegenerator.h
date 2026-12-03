@@ -25,6 +25,7 @@
 #include "stacks/loop_stack.h"
 
 #include "utils/namespace/namespace.h"
+#include "utils/struct/struct_registry.h"
 
 // struttura di ritorno della generazione delle espressioni
 struct ExprGenResult {

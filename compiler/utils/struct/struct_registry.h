@@ -3,6 +3,7 @@
 
 #include <string>
 #include <vector>
+#include <variant>
 
 #include "core/symbols.h"
 
@@ -21,6 +22,11 @@ struct StructMember
 {
     std::string name;
     Symbol symbol;
+
+    Type getType() const {
+        // solo variabili in una struct
+        return std::get<VariableSymbol>(symbol.category).type;
+    }
 };
 
 // rappresenta un prototipo di una struct, 
