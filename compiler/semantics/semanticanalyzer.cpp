@@ -277,8 +277,27 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
     //scope locale alla funzione
     scopeStack.push();
 
+    auto handleStructParameter = [&](const FunctionParam& p){
+        std::string tyname = std::get<StructType>(p.type.category)._typename;
+        if(!structTable().contains(tyname)) {
+            errorLog->addError("unknown type \'" + tyname + "\'", s->position);
+            return;
+        }
+    };
+
     // dichiarazione dei parametri come variabili nello scope
-    for(const FunctionParam& p : s->params) {
+    for(const FunctionParam& p : s->params) 
+    {
+        if(p.type.isStruct()) { 
+            handleStructParameter(p); 
+            continue;
+        }
+
+        if(p.type.isError()) {
+            errorLog->addError("invalid <errortype> as function parameter", s->position);
+            continue;
+        }
+
         scopeStack.declareSymbol(p.name, Symbol(VariableSymbol(p.type, p.isConst)));
     }
 

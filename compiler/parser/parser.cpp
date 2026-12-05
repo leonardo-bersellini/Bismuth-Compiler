@@ -320,6 +320,11 @@ Type Parser::parseDeclarationType()
         return Type{types::toPrimitiveType(advance().lexeme)};
     }
 
+    if(check(TokenType::VoidKeyword)) {
+        advance();
+        return Type{PrimitiveType::Void};
+    }
+
     if(check(TokenType::Identifier))
     {
         return Type{StructType(advance().lexeme)};
@@ -465,13 +470,7 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
 std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 {
     //costruzione del tipo di ritorno
-    Type returnType;
-
-    if(peek(1).type == TokenType::LBracket) {
-        returnType = parseArrayType();
-    } else {
-        returnType = Type{types::toPrimitiveType(advance().lexeme)};
-    }
+    Type returnType = parseDeclarationType();
 
     std::string identifier = peek().lexeme; // consuma nome funzione
     bool valid = expect(TokenType::Identifier);
@@ -495,16 +494,11 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
             isConst = true;
         }
 
-        Type paramType;
-        if(peek(1).type == TokenType::LBracket) {
-            paramType = parseArrayType();
-        } else {
-            paramType = Type{types::toPrimitiveType(advance().lexeme)}; // consuma tipo parametro
+        Type paramType = parseDeclarationType();
 
-            if(paramType.is(PrimitiveType::Void)) {
-                errorLog->addError("function parameter cannot be of type void", peek().position);
-            }
-        } 
+        if(paramType.is(PrimitiveType::Void)) {
+            errorLog->addError("function parameter cannot be of type void", peek().position);
+        }
 
         std::string paramName = advance().lexeme;   // consuma nome parametro 
         params.push_back(FunctionParam(paramType, paramName, isConst));
