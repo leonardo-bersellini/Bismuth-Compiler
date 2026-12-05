@@ -150,6 +150,11 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         else
             return parseDeclarationStmt();
     }
+    // supposizione temporanea: due identifier sono una dichiarazione "<struct> name";
+    else if(check(TokenType::Identifier) && peek(1).type == TokenType::Identifier)
+    {
+        return parseDeclarationStmt();
+    }
     else if(check(TokenType::ConstKeyword)) 
     {
         //Dichiarazione const
@@ -278,7 +283,7 @@ std::unique_ptr<Stmt> Parser::parseScopeStmt()
 }
 
 /*
- *Questa funzione ritorna il parsing di uno scope, permettendo però come opzione valida
+ * Questa funzione ritorna il parsing di uno scope, permettendo però come opzione valida
  * anche una sola istruzione senza {} branches per delimitare lo scope.
  * Questa struttura permette di scrivere singoli stmt al posto di uno scope
  * come istruzioni per delle keyword (if, for...).
@@ -294,6 +299,34 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
         body = parseStatement();
 
     return body;
+}
+
+/*
+ * Questa funzione helper permette di ricostruire il tipo di una variabile
+ * dichiarata, partendo dal primo token del typename.
+ * Risulta necessaria per centralizzare il parsing di dichiarazioni di tipi 
+ * complessi, come per le strutture.
+ */
+
+Type Parser::parseDeclarationType()
+{
+    if(check(TokenType::TypeKeyword)) 
+    {
+        // array o tipo primitivo
+
+        if(peek(1).type == TokenType::LBracket) 
+            return parseArrayType();
+
+        return Type{types::toPrimitiveType(advance().lexeme)};
+    }
+
+    if(check(TokenType::Identifier))
+    {
+        return Type{StructType(advance().lexeme)};
+    }
+
+    errorLog->addError("expected a type", peek().position);
+    return Type{PrimitiveType::Error};
 }
 
 /*
@@ -385,63 +418,42 @@ QualifiedName Parser::resolveQualifiedName()
 
 std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
 {
-    if(isConstDeclaration) {
-        advance(); //consuma 'const'
-    }
+    if(isConstDeclaration) advance(); //consuma 'const'
 
     //costruzione del tipo
-    Type type;
+    Type type = parseDeclarationType();
 
-    if(peek(1).type == TokenType::LBracket) {
-        type = parseArrayType(); 
-    } else {
-        type = Type{types::toPrimitiveType(advance().lexeme)};
+    if(type.isError()) {
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
+        return make_unique_stmt<ErrorStmt>();
     }
 
-    if(peek(1).type == TokenType::Equal)
+    // lettura del nome (identifier)
+    std::string name = peek().lexeme;             // legge il nome presumendo che sia un identifier
+    bool isValid = expect(TokenType::Identifier); // verifica identifier e lo consuma
+
+    if(!isValid) {
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
+        return make_unique_stmt<ErrorStmt>();
+    }
+
+    // creazione dello stmt
+    auto d = make_unique_stmt<DeclarationStmt>();
+    d->type = std::move(type);
+    d->name = std::move(name);
+    d->isConst = isConstDeclaration;
+    d->initializer = nullptr;
+
+    if(check(TokenType::Equal)) 
     {
-        // --- Dichiarazione con inizializzazione --- //
-
-        std::string name = peek().lexeme;           // legge il nome presumendo che sia un identifier
-        bool isValid = expect(TokenType::Identifier); // verifica identifier e lo consuma
-
-        if(!isValid) {
-            recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
-            return make_unique_stmt<ErrorStmt>();;
-        }
-
-        advance();      //consuma '=' se l'identifier è valido
-
-        auto initExpr = parseExpr();
-        expect(TokenType::Semicolon);
-
-        auto d = make_unique_stmt<DeclarationStmt>();
-        d->type = type;
-        d->isConst = isConstDeclaration;
-        d->name = name;
-        d->initializer = std::move(initExpr);
-        return d;
-        
-    } else {
-        // --- Dichiarazione pura --- //
-
-        std::string name = peek().lexeme;     // legge Identifier
-        bool isValid = expect(TokenType::Identifier);
-
-        if(!isValid) {
-            recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
-            return make_unique_stmt<ErrorStmt>();
-        }
-
-        expect(TokenType::Semicolon, true);
-
-        auto d = make_unique_stmt<DeclarationStmt>();
-        d->type = type;
-        d->isConst = isConstDeclaration;
-        d->name = name;
-        d->initializer = nullptr; //nessun initializer
-        return d;
+        // Dichiarazione con inizializzazione
+        advance();      //consuma '='
+        d->initializer = std::move(parseExpr());
     }
+    
+    expect(TokenType::Semicolon, true);
+
+    return d;
 }
 
 /*

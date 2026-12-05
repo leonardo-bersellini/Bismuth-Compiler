@@ -208,6 +208,15 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         return;
     }
 
+    if(s->type.isStruct()) 
+    {
+        std::string struct_typename = std::get<StructType>(s->type.category)._typename;
+        if(!structTable().contains(struct_typename)) {
+            errorLog->addError("unknown type \'" + struct_typename, s->position);
+            return;
+        }
+    }
+
     if(s->initializer)
     {
         //risultato dell'espressione in assegnazione, valore che si sta assegnando

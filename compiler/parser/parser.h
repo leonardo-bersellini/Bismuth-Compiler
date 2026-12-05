@@ -46,6 +46,7 @@ private:
     std::unique_ptr<Stmt> parseStatement();
 
     std::unique_ptr<Stmt> parseBranchBody();
+    Type parseDeclarationType();
     Type parseArrayType(); 
     QualifiedName resolveQualifiedName();
 
