@@ -1,0 +1,46 @@
+// Bismuth-Compiler example program: Structs
+
+// Struct definition
+ 
+struct Example      // This is a prototype, which defines a struct type named "Example"
+{                   // Example is now a typename that can be used to create objects (structs)
+   int a;           // Structs must be defined at top-level (out of every function or namespace)
+   bool v;
+   char s = 's';
+}; 
+
+// Struct instantiation
+
+Example e;         // This is an entity of type struct, that can be used as a variable
+
+struct B {
+   int a;
+   int[5] t;
+void a() {}
+};
+
+void Func(B b, int c) {}    // We can also use a struct as a parameter
+
+int main()
+{ 
+   //struct A {};   // This definition generates an error
+
+   B beta;          // Beta is an object of type B that can be used in the main
+
+   Func(beta, 18);  // The struct instance behaves like a variable
+    
+   return 0;
+}
+
+// Structs cannot have methods (functions as members)
+// In the bismuth language, only classes can have methods
+
+struct NotAClass     
+{
+    char[5] str;
+    double member;
+
+    // int method() {    // <- Error
+    //    return 5;
+    // }
+};
