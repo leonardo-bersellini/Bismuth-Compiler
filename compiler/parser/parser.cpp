@@ -230,7 +230,6 @@ std::unique_ptr<Stmt> Parser::parseStatement()
     }
     else {
         // Espressione
-
         auto expr = parseExpr();
         expect(TokenType::Semicolon);
 
@@ -433,21 +432,22 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
         return make_unique_stmt<ErrorStmt>();
     }
 
+    //creazione dello stmt
+    auto d = make_unique_stmt<DeclarationStmt>();
+    d->type = std::move(type);
+    d->isConst = isConstDeclaration;
+    d->initializer = nullptr;
+
     // lettura del nome (identifier)
     std::string name = peek().lexeme;             // legge il nome presumendo che sia un identifier
+    d->name = std::move(name);
+
     bool isValid = expect(TokenType::Identifier); // verifica identifier e lo consuma
 
     if(!isValid) {
         recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
         return make_unique_stmt<ErrorStmt>();
     }
-
-    // creazione dello stmt
-    auto d = make_unique_stmt<DeclarationStmt>();
-    d->type = std::move(type);
-    d->name = std::move(name);
-    d->isConst = isConstDeclaration;
-    d->initializer = nullptr;
 
     if(check(TokenType::Equal)) 
     {
@@ -471,6 +471,8 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 {
     //costruzione del tipo di ritorno
     Type returnType = parseDeclarationType();
+
+    auto function = make_unique_stmt<FunctionStmt>();
 
     std::string identifier = peek().lexeme; // consuma nome funzione
     bool valid = expect(TokenType::Identifier);
@@ -511,7 +513,6 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 
     auto body = parseScopeStmt();
 
-    auto function = make_unique_stmt<FunctionStmt>();
     function->name = identifier;
     function->returnType = returnType;
     function->params = std::move(params);
@@ -549,14 +550,15 @@ std::unique_ptr<Stmt> Parser::parseReturnStmt()
 
 std::unique_ptr<Stmt> Parser::parseIfStmt()
 {
+    auto ifStmt = make_unique_stmt<IfStmt>();
+
     advance();                      //consuma 'if' oppure 'elif'
     expect(TokenType::LParen, true);
     auto condition = parseExpr();   // Lettura della condizione tra parentesi
     expect(TokenType::RParen, true);
 
     // if body
-    std::unique_ptr<Stmt> body;
-    body = parseBranchBody();
+    std::unique_ptr<Stmt> body = parseBranchBody();
 
     // --- elif --- //
     std::unique_ptr<Stmt> elseBranch = nullptr;
@@ -573,7 +575,6 @@ std::unique_ptr<Stmt> Parser::parseIfStmt()
     }
 
     // --- nodo if --- //
-    auto ifStmt = make_unique_stmt<IfStmt>();
     ifStmt->condition = std::move(condition);
     ifStmt->thenBranch = std::move(body);
     ifStmt->elseBranch = std::move(elseBranch);
@@ -592,10 +593,9 @@ std::unique_ptr<Stmt> Parser::parseIfStmt()
 
 std::unique_ptr<Stmt> Parser::parseForStmt()
 {
-    advance(); //consuma 'for'
-
     auto forStmt = make_unique_stmt<ForStmt>();
 
+    advance(); //consuma 'for'
     expect(TokenType::LParen, true);
 
     // --- controllo init --- //
@@ -640,6 +640,8 @@ std::unique_ptr<Stmt> Parser::parseForStmt()
 
 std::unique_ptr<Stmt> Parser::parseWhileStmt()
 {
+    auto wStmt = make_unique_stmt<WhileStmt>();
+
     advance(); //consuma 'while'
 
     expect(TokenType::LParen, true);
@@ -648,7 +650,6 @@ std::unique_ptr<Stmt> Parser::parseWhileStmt()
 
     auto body = parseBranchBody();
 
-    auto wStmt = make_unique_stmt<WhileStmt>();
     wStmt->condition = std::move(cond);
     wStmt->body = std::move(body);
 
@@ -661,14 +662,13 @@ std::unique_ptr<Stmt> Parser::parseWhileStmt()
 
 std::unique_ptr<Stmt> Parser::parseSwitchStmt()
 {
+    auto _switch = make_unique_stmt<SwitchStmt>();
     advance(); //consuma switch
 
     expect(TokenType::LParen, true);
     auto cond = parseExpr();
     expect(TokenType::RParen, true);
 
-    //creazione dello switch
-    auto _switch = make_unique_stmt<SwitchStmt>();
     _switch->scrutinee = std::move(cond);
 
     bool foundDefault = false;
@@ -727,11 +727,9 @@ std::unique_ptr<CaseStmt> Parser::parseCaseStmt()
     expect(TokenType::Colon, true);
 
     while(!isAtEnd() && peek().type != TokenType::CaseKeyword && peek().type != TokenType::RBrace 
-    && peek().type != TokenType::DefaultKeyword)
+        && peek().type != TokenType::DefaultKeyword)
     {
-        auto st = parseStatement();
-
-        _case->body.push_back(std::move(st));
+        _case->body.push_back(std::move(parseStatement()));
     }
 
     if(isAtEnd()) {
@@ -754,11 +752,10 @@ std::unique_ptr<CaseStmt> Parser::parseCaseStmt()
 
 std::unique_ptr<DefaultStmt> Parser::parseDefaultStmt()
 {
-    advance(); //consuma default
-
-    expect(TokenType::Colon, true);
-
     auto _default = make_unique_stmt<DefaultStmt>();
+
+    advance(); //consuma default
+    expect(TokenType::Colon, true);
 
     while(!isAtEnd() && peek().type != TokenType::RBrace && peek().type != TokenType::CaseKeyword) {
         auto st = parseStatement();
@@ -785,12 +782,12 @@ std::unique_ptr<Stmt> Parser::parseNamespaceStmt()
 {
     advance(); //consuma namespace
 
+    auto _namespace = make_unique_stmt<NamespaceStmt>();
+    
     if(!check(TokenType::Identifier)) {
         errorLog->addError("expected identifier after namespace declaration keyword", peek().position);
         return make_unique_stmt<ErrorStmt>();
-    }
-
-    auto _namespace = make_unique_stmt<NamespaceStmt>();
+    }    
     _namespace->name = advance().lexeme;
     
     expect(TokenType::LBrace, true);
@@ -813,6 +810,7 @@ std::unique_ptr<Stmt> Parser::parseNamespaceStmt()
 
 std::unique_ptr<Stmt> Parser::parsePrintStmt()
 {
+    auto print = make_unique_stmt<PrintStmt>();
     advance(); //consuma print
 
     expect(TokenType::LParen, true);
@@ -821,7 +819,6 @@ std::unique_ptr<Stmt> Parser::parsePrintStmt()
 
     expect(TokenType::Semicolon, true);
 
-    auto print = make_unique_stmt<PrintStmt>();
     print->content = std::move(expr);
 
     return print;
@@ -836,12 +833,12 @@ std::unique_ptr<Stmt> Parser::parsePrintStmt()
 
 std::unique_ptr<Stmt> Parser::parseInputStmt()
 {
+    auto read = make_unique_stmt<InputStmt>();
     advance(); //consuma keyword
 
     std::unique_ptr<Expr> expr = parseExpr();
     expect(TokenType::Semicolon, true);
 
-    auto read = make_unique_stmt<InputStmt>();
     read->target = std::move(expr);
 
     return read;
@@ -854,9 +851,13 @@ std::unique_ptr<Stmt> Parser::parseInputStmt()
 
 std::unique_ptr<Stmt> Parser::parseStructStmt()
 {
+    std::unique_ptr<StructStmt> structstmt = make_unique_stmt<StructStmt>();
+
     advance(); //consuma keyword
     
     std::string name = peek().lexeme;
+    structstmt->name = std::move(name);
+
     bool valid = expect(TokenType::Identifier);
 
     if(!valid) {
@@ -865,9 +866,7 @@ std::unique_ptr<Stmt> Parser::parseStructStmt()
     }
 
     expect(TokenType::LBrace, true);
-    std::unique_ptr<StructStmt> structstmt = make_unique_stmt<StructStmt>();
-    structstmt->name = std::move(name);
-
+    
     while(!check(TokenType::RBrace) && !isAtEnd()) {
         structstmt->members.push_back(std::move(parseStatement()));
     }
