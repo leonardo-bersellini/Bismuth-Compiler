@@ -25,6 +25,166 @@ each written as `field_name:` followed by its value.
 
  ---
 
+ **V 0.17.1** &ensp; <@leonardo-bersellini> &emsp; 05 . 12 . 2026
+
+ `commit:` Fix crash on function parameters of struct type *-o- (35cda14)* 
+ <br>
+ `scope:` Parser, Semantics
+ <br>
+ `features:` Fix for struct type deduction
+
+ ---
+
+ **V 0.17.0** &ensp; <@leonardo-bersellini> &emsp; 05 . 12 . 2026
+
+ `commit:` Struct instantiation *-o- (5703668)* 
+ <br>
+ `scope:` Parser, Semantics
+ <br>
+ `features:` Struct objects declaration
+
+ ---
+
+ **V 0.16.5** &ensp; <@leonardo-bersellini> &emsp; 03 . 12 . 2026
+
+ `commit:` Structs type *-o- (8bec4a2)* 
+ <br>
+ `scope:`  Types, Codegen
+ <br>
+ `features:` Add a new type for structs
+
+ ---
+
+ **V 0.16.4** &ensp; <@leonardo-bersellini> &emsp; 03 . 12 . 2026
+
+ `commit:` Singletone registry pattern for prototypes *-o- (765a794)* 
+ <br>
+ `scope:`  Semantics, Utils
+ <br>
+ `features:` Refactor of the struct table
+
+ ---
+
+ **V 0.16.3** &ensp; <@leonardo-bersellini> &emsp; 03 . 12 . 2026
+
+ `commit:` Structs prototypes analysis *-o- (200ba1f)* 
+ <br>
+ `scope:`  Semantics, Utils
+ <br>
+ `features:` Struct table used by the semantic analysis
+
+ ---
+
+ **V 0.16.2** &ensp; <@leonardo-bersellini> &emsp; 02 . 12 . 2026
+
+ `commit:` Structs declaration  *-o- (2d070ae)* 
+ <br>
+ `scope:`  Core, Parser
+ <br>
+ `features:` Struct prototypes definition (parser)
+
+ ---
+
+ **V 0.16.1** &ensp; <@leonardo-bersellini> &emsp; 02 . 12 . 2026
+
+ `commit:` Fix render algorithm for diagnostic  *-o- (8b16ed6)* 
+ <br>
+ `scope:`  Errors
+ <br>
+ `features:` fix for the renderer algorithm
+
+ ---
+
+ **V 0.16.0** &ensp; <@leonardo-bersellini> &emsp; 01 . 12 . 2026
+
+ `commit:` Error diagnostic *-o- (3e0b896)* 
+ <br>
+ `scope:`  Errors
+ <br>
+ `features:` Add a rendered error diagnostic
+
+ ---
+
+ **V 0.15.11** &ensp; <@leonardo-bersellini> &emsp; 01 . 12 . 2026
+
+ `commit:` Extract sourcemanager from preprocessor *-o- (d331072)* 
+ <br>
+ `scope:`  All, sourcemanager
+ <br>
+ `features:` Makes the source manager a compiler module
+
+ ---
+
+ **V 0.15.10** &ensp; <@leonardo-bersellini> &emsp; 30 . 11 . 2026
+
+ `commit:` Fix call instructions generation *-o- (70d7746)* 
+ <br>
+ `scope:`  Codegen
+ <br>
+ `features:` small fix for callexpr (function calls)
+
+ ---
+
+ **V 0.15.9** &ensp; <@leonardo-bersellini> &emsp; 30 . 11 . 2026
+
+ `commit:` Fix nested namespaces rejected by semantic analyzer *-o- (72ff48a)* 
+ <br>
+ `scope:`  Semantics
+ <br>
+ `features:` allows nested namespaces
+
+ ---
+
+ **V 0.15.8** &ensp; <@leonardo-bersellini> &emsp; 29 . 11 . 2026
+
+ `commit:` Fixed llvm bad-ir creation for non-void functions with no terminator  *-o- (f01f623)* 
+ <br>
+ `scope:`  Codegen
+ <br>
+ `features:` small fix for function generation
+
+ ---
+
+ **V 0.15.7** &ensp; <@leonardo-bersellini> &emsp; 29 . 11 . 2026
+
+ `commit:` Handle switch stmt in allPathsReturn  *-o- (26fc077)* 
+ <br>
+ `scope:`  Semantics
+ <br>
+ `features:` flow control for return consider switch statements
+
+ ---
+
+ **V 0.15.6** &ensp; <@leonardo-bersellini> &emsp; 28 . 11 . 2026
+
+ `commit:` TextPosition for warnings  *-o- (3ec1f4a)* 
+ <br>
+ `scope:`  Errors
+ <br>
+ `features:` flow control for return consider switch statements
+
+ ---
+
+ **V 0.15.5** &ensp; <@leonardo-bersellini> &emsp; 28 . 11 . 2026
+
+ `commit:` Various corrections  *-o- (ea3a52e)* 
+ <br>
+ `scope:`  All
+ <br>
+ `features:` small corrections such as std::size_t for indexes
+
+ ---
+
+ **V 0.15.4** &ensp; <@leonardo-bersellini> &emsp; 28 . 11 . 2026
+
+ `commit:` Pretty print for command-line  *-o- (d0e1928)* 
+ <br>
+ `scope:`  Utils, CLI
+ <br>
+ `features:` pretty print functions for help page of the cli
+
+ ---
+
  **V 0.15.3** &ensp; <@leonardo-bersellini> &emsp; 02 . 11 . 2026
 
  `commit:` Added glibc libraries to linux linker  *-o- ()* 
