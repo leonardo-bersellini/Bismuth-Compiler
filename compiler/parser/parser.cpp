@@ -150,9 +150,13 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         else
             return parseDeclarationStmt();
     }
-    // supposizione temporanea: due identifier sono una dichiarazione "<struct> name";
     else if(check(TokenType::Identifier) && peek(1).type == TokenType::Identifier)
     {
+        // identifier identifier(   := funzione che ritorna una struct
+        if(peek(2).type == TokenType::LParen)
+            return parseFunctionStmt();
+
+        // supposizione temporanea: due identifier sono una dichiarazione "<struct> name";
         return parseDeclarationStmt();
     }
     else if(check(TokenType::ConstKeyword)) 
@@ -204,7 +208,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         // Break Instruction
 
         advance();                       // consuma 'break'
-        expect(TokenType::Semicolon);    // consuma ';'
+        expect(TokenType::Semicolon, true);    // consuma ';'
         return make_unique_stmt<BreakStmt>();
     }
     else if(check(TokenType::ContinueKeyword))
@@ -502,11 +506,14 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
             errorLog->addError("function parameter cannot be of type void", peek().position);
         }
 
-        std::string paramName = advance().lexeme;   // consuma nome parametro 
-        params.push_back(FunctionParam(paramType, paramName, isConst));
+        if(!check(TokenType::Identifier)) {
+            errorLog->addError("expected a parameter name in function '" + identifier + "'", peek().position);
+        } else {
+            std::string paramName = advance().lexeme;  // legge il nome del parametro
+            params.push_back(FunctionParam(paramType, paramName, isConst));
+        }
 
-        if(check(TokenType::Comma))
-            advance(); // consuma ',' se c'è un altro parametro
+        if(!check(TokenType::RParen)) expect(TokenType::Comma, true);
     }
 
     expect(TokenType::RParen, true);
@@ -688,6 +695,7 @@ std::unique_ptr<Stmt> Parser::parseSwitchStmt()
                 foundDefault = true;
             } else {
                 errorLog->addError("invalid second default in switch", peek().position);
+                recoveryHandler.synchronize({TokenType::CaseKeyword, TokenType::RBrace});
             }
         }
         else {
@@ -1189,7 +1197,7 @@ std::unique_ptr<Expr> Parser::parseFactor()
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
-    else if(check(TokenType::Minus) || check(TokenType::Plus))
+    else if(check(TokenType::Minus) || check(TokenType::Plus) || check(TokenType::LogicalNot))
     {
         return parseUnaryOpExpr();
     }
@@ -1278,7 +1286,7 @@ std::unique_ptr<Expr> Parser::parseArrayLiteralExpr()
     while(!check(TokenType::RBracket) && !isAtEnd()) 
     {
         arr->elements.push_back(parseExpr());
-        if(check(TokenType::Comma)) advance();
+        if(!check(TokenType::RBracket)) expect(TokenType::Comma, true);
     }
     expect(TokenType::RBracket, true);
 
@@ -1299,8 +1307,7 @@ std::unique_ptr<Expr> Parser::parseFunctionCallExpr(QualifiedName nameInfo)
     {
         args.push_back(parseExpr());
 
-        if(check(TokenType::Comma))
-            advance(); // consuma ',' se c'è un altro argomento
+        if(!check(TokenType::RParen)) expect(TokenType::Comma, true); // consuma ',' se c'è un altro argomento
     }
     expect(TokenType::RParen, true);
 
