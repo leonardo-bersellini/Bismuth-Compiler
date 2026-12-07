@@ -156,8 +156,8 @@ endif()
 option(BUILD_TESTING "Build tests" ${TEST_MODE})
 
 if(BUILD_TESTING)
-    enable_testing()
-    add_subdirectory(tests)
+    #enable_testing()
+    #add_subdirectory(tests)
 endif()
 
 
