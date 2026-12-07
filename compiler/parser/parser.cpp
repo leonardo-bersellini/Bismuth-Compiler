@@ -459,6 +459,18 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
         advance();      //consuma '='
         d->initializer = std::move(parseExpr());
     }
+
+    // errore intelligente (typo)
+    if(check(TokenType::EqualEqual)) {
+        errorLog->addWarning("did you mean to write '=' instead of '=='?", peek().position);
+    }
+
+    // errore intelligente per array (diversi dal c++)
+    if(check(TokenType::LBracket) && peek(1).type == TokenType::IntegerLiteral) 
+    {
+        std::string correctForm = types::toString(type) + "[" + peek(1).lexeme + "] " + d->name;
+        errorLog->addWarning("if you are trying to declare an array, you should use the form: "+ correctForm, peek().position);
+    }
     
     expect(TokenType::Semicolon, true);
 

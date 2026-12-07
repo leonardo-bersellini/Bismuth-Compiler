@@ -204,8 +204,7 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
     }
 
     if(s->isConst && !s->initializer) {
-        errorLog->addError("could not declare a const variable without initialization", s->position);
-        return;
+        errorLog->addWarning("declaration of const variable \'" + s->name + "\' without initialization", s->position);
     }
 
     if(s->type.isStruct()) 
