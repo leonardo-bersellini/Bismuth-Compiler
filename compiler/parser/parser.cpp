@@ -129,12 +129,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         // Nuovo Scope
         return parseScopeStmt();
     }
-    else if(check(TokenType::VoidKeyword))
-    {
-        // void -> solo come tipo di funzione
-        return parseFunctionStmt();
-    }
-    else if(check(TokenType::TypeKeyword))
+    else if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword))
     {
         //Dichiarazione (anche Array) o Funzione
 
@@ -429,9 +424,13 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
     if(isConstDeclaration) advance(); //consuma 'const'
 
     //costruzione del tipo
-    Type type = parseDeclarationType();
+    const Type type = parseDeclarationType();
 
-    if(type.isError()) {
+    if(type.isError() || type.is(PrimitiveType::Void)) 
+    {
+        if(type.is(PrimitiveType::Void))
+            errorLog->addError("could not declare a variable of type void", peek().position);
+
         recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
         return make_unique_stmt<ErrorStmt>();
     }
