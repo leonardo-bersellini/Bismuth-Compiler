@@ -49,22 +49,22 @@ bool Parser::check(TokenType type) const {
  * casi più probabili.
  */
 
-bool Parser::expect(TokenType type, bool applyGhostRecovery) {
+bool Parser::expect(TokenType type, bool applyGhostRecovery) 
+{
     if(peek().type == type) {
         advance(); //consuma il token atteso
         return true;
-    } else {
-        Token t;
-        t.type = type;
-        errorLog->addError("Expected " + typeToString(t.type) + " before " + typeToString(peek().type), peek().position);
-
-        //recovery di default
-        if(applyGhostRecovery) {
-            recoveryHandler.ghostToken(type);
-        }
-
-        return false;
     }
+
+    Token t;
+    t.type = type;
+    errorLog->addError("expected " + typeToString(t.type) + " before " + typeToString(peek().type), peek().position);
+
+    //recovery di default
+    if(applyGhostRecovery) {
+        recoveryHandler.ghostToken(type);
+    }
+
     return false;
 }
 
@@ -504,7 +504,12 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
     // --- parametri --- //
     std::vector<FunctionParam> params;
 
-    while(!check(TokenType::RParen) && !isAtEnd())
+    auto atListEnd = [&] {
+        return check(TokenType::RParen) || check(TokenType::LBrace)
+            || check(TokenType::Semicolon) || isAtEnd();
+    };
+
+    while(!atListEnd())
     {
         bool isConst = false;
         if(check(TokenType::ConstKeyword)) {
@@ -518,9 +523,14 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
             errorLog->addError("function parameter cannot be of type void", peek().position);
         }
 
-        if(!check(TokenType::Identifier)) {
+        if(!check(TokenType::Identifier)) 
+        {
             errorLog->addError("expected a parameter name in function '" + identifier + "'", peek().position);
-        } else {
+            // ciclo di sync (la recovery consumerebbe anche l'ultimo token)
+            while(!isAtEnd() && !check(TokenType::RParen) && !check(TokenType::Comma) &&
+                !check(TokenType::Semicolon) && !check(TokenType::LBrace)) advance();
+        } 
+        else {
             std::string paramName = advance().lexeme;  // legge il nome del parametro
             params.push_back(FunctionParam(paramType, paramName, isConst));
         }
