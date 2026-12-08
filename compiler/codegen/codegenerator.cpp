@@ -340,6 +340,35 @@ llvm::Value* CodeGenerator::castValue(llvm::Value *value, PrimitiveType from, Pr
 }
 
 /*
+ * Risolve il nome di una variabile, ritornando il puntatore llvm della variabile a 
+ * cui quel nome si riferisce in quel punto del programma.
+ * Permette di centralizzare la logica di risoluzione di una variabile.
+ * In base alla posizione nel codice, la funzione esegue vari controlli per determinare a 
+ * quale simbolo quel nome si riferisce, e come leggerne il valore.
+ */
+llvm::Value* CodeGenerator::resolveVariable(const std::string& name)
+{
+    // 1. Scope locali, lo shadowing locale vince
+    if(auto local = scopeStack.lookupLocal(name)) {
+        return *local;
+    }
+
+    // 2. Simboli definiti in un namespace (globali con nome mangled),
+    // lette dal namespace più interno (vicino) a quello più esterno
+    for(const std::string& candidate : namespaceTable->mangledCandidates(name))
+    {
+        if(auto g = scopeStack.lookupGlobal(candidate)) 
+            return g;
+    }
+
+    // 3. Variabili globali
+    if(auto g = scopeStack.lookupGlobal(name))
+        return g;
+
+    throw std::runtime_error("codegen internal error: undeclared symbol '" + name + "'");
+}
+
+/*
  * Funzione di utility della codegeneration, permette di risalire all'indirizzo di alloca
  * di una variabile (considerata lvalue).
  * Risponde alla necessità di risalire all'indirizzo delle variabili su cui salvare un valore.
@@ -362,7 +391,7 @@ llvm::Value* CodeGenerator::generateLValueAddress(const Expr* target)
             return global;
         }
 
-        return scopeStack.lookupSymbol(varExpr->name).value(); // ritorna direttamente l'AllocaInst*
+        return resolveVariable(varExpr->name); // AllocaInst* locale o GlobalVariable
     }
 
     if(auto arrAccess = dynamic_cast<const ArrayAccessExpr*>(target)) 
@@ -603,11 +632,11 @@ void CodeGenerator::generateScopeStmt(const BlockStmt *st)
 
 void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
 {
-    std::string st_name = namespaceTable->mangleName(st->name);
-
     if(scopeStack.isGlobalScope()) 
     {
         llvm::Constant* constant;
+
+        std::string st_name = namespaceTable->mangleName(st->name);
 
         if(st->initializer)
         {   
@@ -630,8 +659,8 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
     }
 
     // alloca variabile locale (entry block)
-    auto* alloc = createEntryAlloca(getLLVMType(st->type), st_name);
-    scopeStack.declareSymbol(st_name, alloc);
+    auto* alloc = createEntryAlloca(getLLVMType(st->type), st->name);
+    scopeStack.declareSymbol(st->name, alloc);
 
     if(st->initializer) 
     {
@@ -641,9 +670,9 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
             } else {
                 //inizializzazione arr1 = arr2
                 auto varExpr = dynamic_cast<const VariableExpr*>(st->initializer.get());
-                llvm::Value* source = scopeStack.lookupSymbol(varExpr->name).value();
+                llvm::Value* source = resolveVariable(varExpr->name);
                 
-                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(scopeStack.lookupSymbol(st_name).value()));
+                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(alloc));
                 llvm::Type* elementType = arrType->getElementType();
 
                 copyArrayElements(source, alloc, arrType, elementType);
@@ -1173,7 +1202,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
                     std::string mangled = namespaceTable->mangleQualifiedName(varExpr->qualifiers, varExpr->name);
                     source = Module->getGlobalVariable(mangled);
                 } else {
-                    source = scopeStack.lookupSymbol(varExpr->name).value();
+                    source = resolveVariable(varExpr->name);
                 }
 
                 llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(symbol));
@@ -1228,7 +1257,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
 
         } else {
             //nome singolo, carca nello scope
-            val = scopeStack.lookupSymbol(s->name).value();
+            val = resolveVariable(s->name);
             type = getType(getAllocatedType(val));
         }
 

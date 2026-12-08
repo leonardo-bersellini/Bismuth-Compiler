@@ -67,6 +67,8 @@ private:
     llvm::Type* getAllocatedType(llvm::Value* ptr);
     llvm::Value* castValue(llvm::Value* value, PrimitiveType from, PrimitiveType to);
 
+    llvm::Value* resolveVariable(const std::string& name);
+
     llvm::Value* generateLValueAddress(const Expr* target);
 
     void copyArrayElements(llvm::Value* source, llvm::Value* destination, llvm::ArrayType* arrType, llvm::Type* elementType);

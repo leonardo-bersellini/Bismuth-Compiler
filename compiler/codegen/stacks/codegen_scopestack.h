@@ -44,6 +44,23 @@ public:
     }
 
     /*
+     * Cerca un simbolo per nome solo negli scope locali, dal più interno al più esterno.
+     * Permette di determinare se un nome è un simbolo dello scope che si sta generando. 
+     * Ritorna nullopt se il simbolo non è presente. Non lancia eccezioni.
+     */
+    std::optional<llvm::Value*> lookupLocal(const std::string& name) const
+    {
+        for (auto it = this->m_stack.rbegin(); it != this->m_stack.rend(); ++it)
+        {
+            auto found = it->find(name);
+            if (found != it->end()) {
+                return found->second;
+            }
+        }
+        return std::nullopt;
+    }
+
+    /*
      * Metodo che permette la dichiarazione di una variabile globale llvm, salvata
      * nella mappa interna dedicata alle globals
      */
