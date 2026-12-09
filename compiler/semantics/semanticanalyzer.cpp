@@ -26,14 +26,14 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
     this->scopeStack.push(); //scope globale
 
     //flag di controllo
-    bool winmain_found = false;
+    bool main_found = false;
     bool valid = true;
 
     //controllo degli stmt top-level
     for(const std::unique_ptr<Stmt>& st : program.statements) 
     {
-        if(isWinMain(st.get())) {
-            winmain_found = true;
+        if(isMain(st.get())) {
+            main_found = true;
         }
 
         if(!isValidAtTopLevel(*st.get())) {
@@ -42,7 +42,7 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
         }
     }
 
-    if(!winmain_found) {
+    if(!main_found) {
         this->errorLog->addError("could not find main entrance for program", program.statements.at(0)->position);
         return;
     }
@@ -287,10 +287,7 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
     // dichiarazione dei parametri come variabili nello scope
     for(const FunctionParam& p : s->params) 
     {
-        if(p.type.isStruct()) { 
-            handleStructParameter(p); 
-            continue;
-        }
+        if(p.type.isStruct()) handleStructParameter(p); 
 
         if(p.type.isError()) {
             errorLog->addError("invalid <errortype> as function parameter", s->position);
@@ -405,6 +402,8 @@ void SemanticAnalyzer::analyzeSwitch(const SwitchStmt* s)
         break;
     }
 
+    scopeStack.push();
+
     for(const auto& c : s->cases) {
         analyzeCase(c.get(), scrutineeResult.type.asPrimitive());
     }
@@ -412,6 +411,8 @@ void SemanticAnalyzer::analyzeSwitch(const SwitchStmt* s)
     if(s->_default) {
         analyzeDefault(s->_default.get());
     }
+
+    scopeStack.pop();
 }
 
 void SemanticAnalyzer::analyzeCase(const CaseStmt* s, const PrimitiveType& switch_type) 
@@ -715,12 +716,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeAssignmentExpr(const AssignmentExpr*
         return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
-    if(auto varExpr = dynamic_cast<const VariableExpr*>(s->target.get()))
-    {
-        if(targetResult.isConst) {
-            errorLog->addError("forbidden assignment of const variable '" + varExpr->name + "'", s->position);
-            return ExprAnalysisResult(Type(PrimitiveType::Error));
-        }
+    if(targetResult.isConst) {
+        errorLog->addError("forbidden assignment of const variable '" + s->target_name + "'", s->position);
+        return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
     return targetResult;
@@ -927,17 +925,23 @@ bool SemanticAnalyzer::allPathsReturn(const Stmt* stmt) const
 
         // ogni case deve ritornare 
         for(const auto& c : d->cases) 
-        {
-            bool caseReturns = false;
-            for(const auto& st : c->body) {
-                if(allPathsReturn(st.get())) {
-                    caseReturns = true;
-                    break;
-                }
-            }
-            if(!caseReturns) return false;
-        }
+            if(!allPathsReturn(c.get())) return false;
+
         return true;
+    }
+
+    if(auto d = dynamic_cast<const CaseStmt*>(stmt)) {
+        for(const auto& st : d->body) {
+            if(allPathsReturn(st.get())) return true;
+        }
+        return false;
+    }
+
+    if(auto d = dynamic_cast<const DefaultStmt*>(stmt)) {
+        for(const auto& st : d->body) {
+            if(allPathsReturn(st.get())) return true;
+        }
+        return false;
     }
 
     return false;

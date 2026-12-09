@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.17.11
+    VERSION 0.17.14
     LANGUAGES CXX
     DESCRIPTION "Bismuth: compilatore sviluppato in C++ e LLVM"
 )
@@ -30,8 +30,6 @@ endif()
 
 find_package(LLVM REQUIRED CONFIG)
 
-
-# NOME DEL COMPILER : BISMUTH_COMPILER
 
 # BISMUTH SOURCE LIBRARY
 
