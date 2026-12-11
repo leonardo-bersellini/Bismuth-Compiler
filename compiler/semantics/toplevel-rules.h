@@ -9,16 +9,16 @@
 
 #include "core/AbstractSintaxTree.h"
 
-inline const std::array<std::type_index, 3> valid_global_stmts = 
+inline const std::array<std::type_index, 4> valid_global_stmts = 
 {
     typeid( DeclarationStmt ), 
     typeid( FunctionStmt    ),
     typeid( NamespaceStmt   ),
+    typeid( StructStmt      ),
 };
 
-inline const std::array<std::string, 5> valid_winmain_identifiers = 
+inline const std::array<std::string, 5> valid_main_identifiers = 
 {
-    "WinMain", "winmain", "winMain",
     "Main", "main"
 };
 
@@ -26,7 +26,7 @@ bool isValidAtTopLevel(const Stmt& s) {
     return std::ranges::find(valid_global_stmts, typeid(s)) != valid_global_stmts.end();
 }
 
-bool isWinMain(const Stmt* st) {
+bool isMain(const Stmt* st) {
     if(auto s = dynamic_cast<const FunctionStmt*>(st)) 
     {
         if(auto* v = std::get_if<PrimitiveType>(&s->returnType.category)) {
@@ -34,8 +34,8 @@ bool isWinMain(const Stmt* st) {
         }
         else return false;
 
-        auto found = std::find(valid_winmain_identifiers.begin(), valid_winmain_identifiers.end(), s->name);
-        if(found == valid_winmain_identifiers.end()) return false;
+        auto found = std::find(valid_main_identifiers.begin(), valid_main_identifiers.end(), s->name);
+        if(found == valid_main_identifiers.end()) return false;
 
         return true;
     }

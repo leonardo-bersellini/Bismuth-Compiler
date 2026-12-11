@@ -53,14 +53,13 @@ namespace ansi
             inline constexpr std::string _black   = "\033[30m";
             inline constexpr std::string _red     = "\033[31m";
             inline constexpr std::string _green   = "\033[32m";
-            inline constexpr std::string _yellow  = "\033[33m";
+            inline constexpr std::string _yellow  = "\033[93m";
             inline constexpr std::string _blue    = "\033[34m";
-            inline constexpr std::string _magenta = "\033[35m";
+            inline constexpr std::string _magenta = "\033[95m";
             inline constexpr std::string _cyan    = "\033[36m";
             inline constexpr std::string _white   = "\033[37m";
 
             inline constexpr std::string _bright_black = "\033[90m";
-            inline constexpr std::string _bright_yellow = "\033[93m";
         }
 
         inline Color reset(_reset);
@@ -74,7 +73,6 @@ namespace ansi
         inline Color white(_white);
 
         inline Color bright_black(_bright_black);
-        inline Color bright_yellow(_bright_yellow);
     }
 }
 

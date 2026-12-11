@@ -12,13 +12,13 @@
 class PreProcessor 
 {
 public:
-    std::vector<Token> process(const std::string& mainFile, ErrorLog& errorLog);
+    std::vector<Token> process(const std::string& mainFile, ErrorLog& errorLog, SourceManager& sm);
 
     void addIncludeDir(const std::string& dir);
 
 private:
     Lexer m_lexer;
-    SourceManager m_sourceManager;
+    SourceManager* m_sourceManager;
     ErrorLog* m_errorLog;
 
     //stack dei file inclusi 

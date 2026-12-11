@@ -9,13 +9,13 @@ struct TextPosition {
 public:
     TextPosition() = default;
 
-    TextPosition(int l, int c) : line(l), column(c) {}
+    TextPosition(std::size_t l, std::size_t c) : line(l), column(c) {}
 
-    explicit TextPosition(int l, int c, std::string file)
+    explicit TextPosition(std::size_t l, std::size_t c, std::string file)
         : line(l), column(c), source_file(file) {}
         
-    int line;
-    int column;
+    std::size_t line;
+    std::size_t column;
     std::string source_file;
 };
 
@@ -45,6 +45,7 @@ enum class TokenType {
     NamespaceKeyword,
     PrintKeyword,
     InputKeyword,
+    StructKeyword,
 
     SwitchKeyword,
     CaseKeyword,

@@ -25,6 +25,7 @@
 #include "stacks/loop_stack.h"
 
 #include "utils/namespace/namespace.h"
+#include "utils/struct/struct_registry.h"
 
 // struttura di ritorno della generazione delle espressioni
 struct ExprGenResult {
@@ -63,11 +64,13 @@ private:
     Type getType(llvm::Type *type);
     llvm::Constant* getDefaultValue(const Type& type);
     llvm::Constant* getConstantFromLiteral(const Expr* literal);
-    llvm::Type* getAllocatedType(llvm::Value* ptr);
     llvm::Value* castValue(llvm::Value* value, PrimitiveType from, PrimitiveType to);
 
-    llvm::Value* generateLValueAddress(const Expr* target);
+    VarInfo resolveVariable(const std::string& name);
 
+    VarInfo generateLValueAddress(const Expr* target);
+
+    llvm::Value* getArrayBase(const VarInfo& arr);
     void copyArrayElements(llvm::Value* source, llvm::Value* destination, llvm::ArrayType* arrType, llvm::Type* elementType);
     void generateArrayAssignment(const LiteralArrayExpr* arrLit, llvm::Value* destination);
 

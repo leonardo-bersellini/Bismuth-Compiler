@@ -50,6 +50,7 @@ The project is continuously evolving, becoming progressively more complete and r
 - `const`, const declarations and parameters
 - Function declaration, `return`
 - `arrays`, complex types and static arrays
+- `namespaces` declarations and access
 - `print` and `read`: stdout and stdin built-in functions
 
 **Supported expressions**

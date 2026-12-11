@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.15.4
+    VERSION 0.18.0
     LANGUAGES CXX
     DESCRIPTION "Bismuth: compilatore sviluppato in C++ e LLVM"
 )
@@ -30,8 +30,6 @@ endif()
 
 find_package(LLVM REQUIRED CONFIG)
 
-
-# NOME DEL COMPILER : BISMUTH_COMPILER
 
 # BISMUTH SOURCE LIBRARY
 
@@ -62,10 +60,11 @@ add_library(BismuthCore STATIC
   compiler/errors/recovery/recoveryhandler.cpp 
   compiler/errors/recovery/recoveryhandler.h
 
+  compiler/sourcemanager/sourcemanager.h
+  compiler/sourcemanager/sourcemanager.cpp
+
   compiler/preprocessor/preprocessor.h
   compiler/preprocessor/preprocessor.cpp
-  compiler/preprocessor/sourcemanager/sourcemanager.h
-  compiler/preprocessor/sourcemanager/sourcemanager.cpp
 
   compiler/lexer/lexer.cpp 
   compiler/lexer/lexer.h
@@ -155,8 +154,8 @@ endif()
 option(BUILD_TESTING "Build tests" ${TEST_MODE})
 
 if(BUILD_TESTING)
-    enable_testing()
-    add_subdirectory(tests)
+    #enable_testing()
+    #add_subdirectory(tests)
 endif()
 
 

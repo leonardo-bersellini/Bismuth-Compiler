@@ -19,7 +19,7 @@ public:
 private:
     std::vector<Token> m_tokens;
     std::string buffer;
-    int indexPos;
+    std::size_t indexPos;
     TextPosition currentTextPos;
     ErrorLog* errorLog;
 

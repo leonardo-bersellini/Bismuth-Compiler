@@ -26,14 +26,14 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
     this->scopeStack.push(); //scope globale
 
     //flag di controllo
-    bool winmain_found = false;
+    bool main_found = false;
     bool valid = true;
 
     //controllo degli stmt top-level
     for(const std::unique_ptr<Stmt>& st : program.statements) 
     {
-        if(isWinMain(st.get())) {
-            winmain_found = true;
+        if(isMain(st.get())) {
+            main_found = true;
         }
 
         if(!isValidAtTopLevel(*st.get())) {
@@ -42,8 +42,8 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
         }
     }
 
-    if(!winmain_found) {
-        this->errorLog->addError("could not find winmain entrance for program", program.statements.at(0)->position);
+    if(!main_found) {
+        this->errorLog->addError("could not find main entrance for program", program.statements.at(0)->position);
         return;
     }
 
@@ -172,6 +172,12 @@ void SemanticAnalyzer::analyzeStmt(const Stmt *stmt)
         analyzeInput(s);
     }
 
+    // Struct Declaration
+    else if(auto s = dynamic_cast<const StructStmt*>(stmt))
+    {
+        analyzeStruct(s);
+    }
+
     // Errore
     else if(auto s = dynamic_cast<const ErrorStmt*>(stmt))
     {
@@ -198,8 +204,16 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
     }
 
     if(s->isConst && !s->initializer) {
-        errorLog->addError("could not declare a const variable without initialization", s->position);
-        return;
+        errorLog->addWarning("declaration of const variable \'" + s->name + "\' without initialization", s->position);
+    }
+
+    if(s->type.isStruct()) 
+    {
+        std::string struct_typename = std::get<StructType>(s->type.category)._typename;
+        if(!structTable().contains(struct_typename)) {
+            errorLog->addError("unknown type \'" + struct_typename, s->position);
+            return;
+        }
     }
 
     if(s->initializer)
@@ -262,15 +276,31 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
     //scope locale alla funzione
     scopeStack.push();
 
+    auto handleStructParameter = [&](const FunctionParam& p){
+        std::string tyname = std::get<StructType>(p.type.category)._typename;
+        if(!structTable().contains(tyname)) {
+            errorLog->addError("unknown type \'" + tyname + "\'", s->position);
+            return;
+        }
+    };
+
     // dichiarazione dei parametri come variabili nello scope
-    for(const FunctionParam& p : s->params) {
+    for(const FunctionParam& p : s->params) 
+    {
+        if(p.type.isStruct()) handleStructParameter(p); 
+
+        if(p.type.isError()) {
+            errorLog->addError("invalid <errortype> as function parameter", s->position);
+            continue;
+        }
+
         scopeStack.declareSymbol(p.name, Symbol(VariableSymbol(p.type, p.isConst)));
     }
 
     // ogni funzione non-void deve avere un return valido per ogni path
     if(!s->returnType.is(PrimitiveType::Void) && !allPathsReturn(s->body.get())) {
-        errorLog->addError("not all code paths return a value in function " + s->name, s->position);
-    }
+        errorLog->addError("not all code paths return a value in non-void function " + s->name, s->position);
+    } 
 
     analyzeStmt(s->body.get());
 
@@ -372,6 +402,8 @@ void SemanticAnalyzer::analyzeSwitch(const SwitchStmt* s)
         break;
     }
 
+    scopeStack.push();
+
     for(const auto& c : s->cases) {
         analyzeCase(c.get(), scrutineeResult.type.asPrimitive());
     }
@@ -379,6 +411,8 @@ void SemanticAnalyzer::analyzeSwitch(const SwitchStmt* s)
     if(s->_default) {
         analyzeDefault(s->_default.get());
     }
+
+    scopeStack.pop();
 }
 
 void SemanticAnalyzer::analyzeCase(const CaseStmt* s, const PrimitiveType& switch_type) 
@@ -431,10 +465,18 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
 
     for(const auto& st : s->body)
     {
-        if(auto d = dynamic_cast<const DeclarationStmt*>(st.get()))
+        if(auto d = dynamic_cast<const NamespaceStmt*>(st.get()))
         {
             if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
-                errorLog->addError("redeclaration of symbol: " + s->name + "::" + d->name, s->position);
+                errorLog->addError("redeclaration of symbol as namespace: " + d->name, d->position);
+                continue;
+            }
+            analyzeNamespace(d);
+        }
+        else if(auto d = dynamic_cast<const DeclarationStmt*>(st.get()))
+        {
+            if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
+                errorLog->addError("redeclaration of symbol: " + s->name + "::" + d->name, d->position);
                 continue;
             } else {
                 namespaceTable->declareSymbol(d->name, Symbol(VariableSymbol(d->type, d->isConst)));
@@ -445,11 +487,11 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
         else if(auto d = dynamic_cast<const FunctionStmt*>(st.get()))
         {
             if(namespaceTable->symbolExistInCurrentNamespace(d->name)) {
-                errorLog->addError("redeclaration of function: " + d->name, s->position);
+                errorLog->addError("redeclaration of function: " + d->name, d->position);
                 continue;
             } else {
                 std::vector<Type> paramTypes;
-                for(const auto p : d->params) {
+                for(const auto& p : d->params) {
                     paramTypes.push_back(p.type);
                 }
                 namespaceTable->declareSymbol(d->name, Symbol(FunctionSymbol(d->returnType, paramTypes)));
@@ -458,7 +500,7 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
             analyzeStmt(d);
         }
         else {
-            errorLog->addError("invalid statement in namespace definition", s->position);
+            errorLog->addError("invalid statement in namespace definition", st->position);
         }
     }
 
@@ -520,6 +562,49 @@ void SemanticAnalyzer::analyzeInput(const InputStmt* s)
         errorLog->addError("read function (get-input) is not yet implemented for double types", s->position);
         return;
     }
+
+    return;
+}
+
+/*
+ * Analisi di uno stmt di dichiarazione di una struct.
+ * La dichiarazione andrà a formare un prototipo, aggiunto alla lista interna.
+ */
+
+void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
+{
+    if(!scopeStack.isGlobalScope()) {
+        errorLog->addError("struct definition is only allowed at top-level", s->position);
+        return;
+    }
+    
+    StructPrototype p;
+    p.name = s->name;
+
+    if(structTable().contains(s->name)) {
+        errorLog->addError("redefinition of struct prototype \'" + s->name + "\'", s->position);
+        return;
+    }
+
+    scopeStack.push();
+
+    for(const auto& st : s->members)
+    {
+        if(auto d = dynamic_cast<const DeclarationStmt*>(st.get())) {
+            analyzeDeclaration(d);
+            p.members.push_back(StructMember{
+                d->name, 
+                Symbol{VariableSymbol(d->type, d->isConst)}
+            });
+        }
+        else {
+            errorLog->addError("invalid stmt in struct definition", st->position);
+            continue;
+        }
+    }
+    scopeStack.pop();
+
+    structTable().add(p);
 
     return;
 }
@@ -631,12 +716,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeAssignmentExpr(const AssignmentExpr*
         return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
-    if(auto varExpr = dynamic_cast<const VariableExpr*>(s->target.get()))
-    {
-        if(targetResult.isConst) {
-            errorLog->addError("forbidden assignment of const variable '" + varExpr->name + "'", s->position);
-            return ExprAnalysisResult(Type(PrimitiveType::Error));
-        }
+    if(targetResult.isConst) {
+        errorLog->addError("forbidden assignment of const variable '" + s->target_name + "'", s->position);
+        return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
     return targetResult;
@@ -815,23 +897,51 @@ ExprAnalysisResult SemanticAnalyzer::analyzeBinaryOperation(const BinaryExpr *ex
 /*
  * Questa funzione controlla ricorsivamente che ogni percorso possibile di uno stmt
  * finisca in qualche modo con un ritorno valido.
+ * Gli unici stmt controllati sono quelli che garantiscono un return. 
  */
 
 bool SemanticAnalyzer::allPathsReturn(const Stmt* stmt) const
 {
-    if(auto d = dynamic_cast<const ReturnStmt*>(stmt)) {
+    if(dynamic_cast<const ReturnStmt*>(stmt)) {
         return true;
     }
-    else if(auto d = dynamic_cast<const BlockStmt*>(stmt)) {
+
+    if(auto d = dynamic_cast<const BlockStmt*>(stmt)) {
         for(const auto& st : d->statements) {
             if(allPathsReturn(st.get())) return true;
         }
     }
-    else if(auto d = dynamic_cast<const IfStmt*>(stmt)) {
+
+    if(auto d = dynamic_cast<const IfStmt*>(stmt)) {
         bool thenB = allPathsReturn(d->thenBranch.get());
         bool elseB = allPathsReturn(d->elseBranch.get());
 
         if(thenB && elseB) return true;
+    }
+    
+    if(auto d = dynamic_cast<const SwitchStmt*>(stmt)) {
+        // senza default non si copre ogni caso
+        if(!allPathsReturn(d->_default.get())) return false;
+
+        // ogni case deve ritornare 
+        for(const auto& c : d->cases) 
+            if(!allPathsReturn(c.get())) return false;
+
+        return true;
+    }
+
+    if(auto d = dynamic_cast<const CaseStmt*>(stmt)) {
+        for(const auto& st : d->body) {
+            if(allPathsReturn(st.get())) return true;
+        }
+        return false;
+    }
+
+    if(auto d = dynamic_cast<const DefaultStmt*>(stmt)) {
+        for(const auto& st : d->body) {
+            if(allPathsReturn(st.get())) return true;
+        }
+        return false;
     }
 
     return false;

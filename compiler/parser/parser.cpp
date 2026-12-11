@@ -9,7 +9,7 @@ Parser::Parser()
     : recoveryHandler(errorLog, tokens, currentPos)
 {}
 
-Token Parser::peek(int offset) const
+const Token& Parser::peek(std::size_t offset) const
 {
     int position = currentPos + offset;
     if(isAtEnd(position)) return tokens.back();
@@ -49,23 +49,22 @@ bool Parser::check(TokenType type) const {
  * casi più probabili.
  */
 
-bool Parser::expect(TokenType type, bool applyGhostRecovery) {
+bool Parser::expect(TokenType type, bool applyGhostRecovery) 
+{
     if(peek().type == type) {
         advance(); //consuma il token atteso
         return true;
-    } else {
-        Token t;
-        t.type = type;
-        errorLog->addError("Expected " + typeToString(t.type) + " before " + typeToString(peek().type),
-                           tokens.at(currentPos).position);
-
-        //recovery di default
-        if(applyGhostRecovery) {
-            recoveryHandler.ghostToken(type);
-        }
-
-        return false;
     }
+
+    Token t;
+    t.type = type;
+    errorLog->addError("expected " + typeToString(t.type) + " before " + typeToString(peek().type), peek().position);
+
+    //recovery di default
+    if(applyGhostRecovery) {
+        recoveryHandler.ghostToken(type);
+    }
+
     return false;
 }
 
@@ -130,12 +129,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         // Nuovo Scope
         return parseScopeStmt();
     }
-    else if(check(TokenType::VoidKeyword))
-    {
-        // void -> solo come tipo di funzione
-        return parseFunctionStmt();
-    }
-    else if(check(TokenType::TypeKeyword))
+    else if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword))
     {
         //Dichiarazione (anche Array) o Funzione
 
@@ -151,6 +145,15 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         else
             return parseDeclarationStmt();
     }
+    else if(check(TokenType::Identifier) && peek(1).type == TokenType::Identifier)
+    {
+        // identifier identifier(   := funzione che ritorna una struct
+        if(peek(2).type == TokenType::LParen)
+            return parseFunctionStmt();
+
+        // supposizione temporanea: due identifier sono una dichiarazione "<struct> name";
+        return parseDeclarationStmt();
+    }
     else if(check(TokenType::ConstKeyword)) 
     {
         //Dichiarazione const
@@ -158,7 +161,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         if(peek(1).type == TokenType::TypeKeyword) {
             return parseDeclarationStmt(true);
         } else {
-            errorLog->addError("expected declaration after const keyword", tokens.at(currentPos).position);
+            errorLog->addError("expected declaration after const keyword", peek().position);
             advance(); //consuma const
         }
     }
@@ -200,7 +203,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         // Break Instruction
 
         advance();                       // consuma 'break'
-        expect(TokenType::Semicolon);    // consuma ';'
+        expect(TokenType::Semicolon, true);    // consuma ';'
         return make_unique_stmt<BreakStmt>();
     }
     else if(check(TokenType::ContinueKeyword))
@@ -220,9 +223,12 @@ std::unique_ptr<Stmt> Parser::parseStatement()
     {
         return parseInputStmt();
     }
+    else if(check(TokenType::StructKeyword))
+    {
+        return parseStructStmt();
+    }
     else {
         // Espressione
-
         auto expr = parseExpr();
         expect(TokenType::Semicolon);
 
@@ -261,7 +267,7 @@ std::unique_ptr<Stmt> Parser::parseScopeStmt()
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected '}' before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected '}' before end of file", peek().position);
     } else {
         bool closed = expect(TokenType::RBrace);
 
@@ -275,7 +281,7 @@ std::unique_ptr<Stmt> Parser::parseScopeStmt()
 }
 
 /*
- *Questa funzione ritorna il parsing di uno scope, permettendo però come opzione valida
+ * Questa funzione ritorna il parsing di uno scope, permettendo però come opzione valida
  * anche una sola istruzione senza {} branches per delimitare lo scope.
  * Questa struttura permette di scrivere singoli stmt al posto di uno scope
  * come istruzioni per delle keyword (if, for...).
@@ -291,6 +297,39 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
         body = parseStatement();
 
     return body;
+}
+
+/*
+ * Questa funzione helper permette di ricostruire il tipo di una variabile
+ * dichiarata, partendo dal primo token del typename.
+ * Risulta necessaria per centralizzare il parsing di dichiarazioni di tipi 
+ * complessi, come per le strutture.
+ */
+
+Type Parser::parseDeclarationType()
+{
+    if(check(TokenType::TypeKeyword)) 
+    {
+        // array o tipo primitivo
+
+        if(peek(1).type == TokenType::LBracket) 
+            return parseArrayType();
+
+        return Type{types::toPrimitiveType(advance().lexeme)};
+    }
+
+    if(check(TokenType::VoidKeyword)) {
+        advance();
+        return Type{PrimitiveType::Void};
+    }
+
+    if(check(TokenType::Identifier))
+    {
+        return Type{StructType(advance().lexeme)};
+    }
+
+    errorLog->addError("expected a type", peek().position);
+    return Type{PrimitiveType::Error};
 }
 
 /*
@@ -325,7 +364,7 @@ Type Parser::parseArrayType()
         return Type{arr};
         
     } else {
-        errorLog->addError("expected a numeric expression as array size identifier", tokens.at(currentPos).position);
+        errorLog->addError("expected a numeric expression as array size identifier", peek().position);
         recoveryHandler.synchronize({TokenType::Semicolon});
         return Type(PrimitiveType::Error);
     }
@@ -360,7 +399,7 @@ QualifiedName Parser::resolveQualifiedName()
         advance(); //consuma ::
 
         if(!check(TokenType::Identifier)) {
-            errorLog->addError("expected identifier after '::' in qualified name");
+            errorLog->addError("expected identifier after '::' in qualified name", peek().position);
             break;
         }
 
@@ -382,63 +421,59 @@ QualifiedName Parser::resolveQualifiedName()
 
 std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
 {
-    if(isConstDeclaration) {
-        advance(); //consuma 'const'
-    }
+    if(isConstDeclaration) advance(); //consuma 'const'
 
     //costruzione del tipo
-    Type type;
+    const Type type = parseDeclarationType();
 
-    if(peek(1).type == TokenType::LBracket) {
-        type = parseArrayType(); 
-    } else {
-        type = Type{types::toPrimitiveType(advance().lexeme)};
-    }
-
-    if(peek(1).type == TokenType::Equal)
+    if(type.isError() || type.is(PrimitiveType::Void)) 
     {
-        // --- Dichiarazione con inizializzazione --- //
+        if(type.is(PrimitiveType::Void))
+            errorLog->addError("could not declare a variable of type void", peek().position);
 
-        std::string name = peek().lexeme;           // legge il nome presumendo che sia un identifier
-        bool isValid = expect(TokenType::Identifier); // verifica identifier e lo consuma
-
-        if(!isValid) {
-            recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
-            return make_unique_stmt<ErrorStmt>();;
-        }
-
-        advance();      //consuma '=' se l'identifier è valido
-
-        auto initExpr = parseExpr();
-        expect(TokenType::Semicolon);
-
-        auto d = make_unique_stmt<DeclarationStmt>();
-        d->type = type;
-        d->isConst = isConstDeclaration;
-        d->name = name;
-        d->initializer = std::move(initExpr);
-        return d;
-        
-    } else {
-        // --- Dichiarazione pura --- //
-
-        std::string name = peek().lexeme;     // legge Identifier
-        bool isValid = expect(TokenType::Identifier);
-
-        if(!isValid) {
-            recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
-            return make_unique_stmt<ErrorStmt>();
-        }
-
-        expect(TokenType::Semicolon, true);
-
-        auto d = make_unique_stmt<DeclarationStmt>();
-        d->type = type;
-        d->isConst = isConstDeclaration;
-        d->name = name;
-        d->initializer = nullptr; //nessun initializer
-        return d;
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
+        return make_unique_stmt<ErrorStmt>();
     }
+
+    //creazione dello stmt
+    auto d = make_unique_stmt<DeclarationStmt>();
+    d->type = std::move(type);
+    d->isConst = isConstDeclaration;
+    d->initializer = nullptr;
+
+    // lettura del nome (identifier)
+    std::string name = peek().lexeme;             // legge il nome presumendo che sia un identifier
+    d->name = std::move(name);
+
+    bool isValid = expect(TokenType::Identifier); // verifica identifier e lo consuma
+
+    if(!isValid) {
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RParen});
+        return make_unique_stmt<ErrorStmt>();
+    }
+
+    if(check(TokenType::Equal)) 
+    {
+        // Dichiarazione con inizializzazione
+        advance();      //consuma '='
+        d->initializer = std::move(parseExpr());
+    }
+
+    // errore intelligente (typo)
+    if(check(TokenType::EqualEqual)) {
+        errorLog->addWarning("did you mean to write '=' instead of '=='?", peek().position);
+    }
+
+    // errore intelligente per array (diversi dal c++)
+    if(check(TokenType::LBracket) && peek(1).type == TokenType::IntegerLiteral) 
+    {
+        std::string correctForm = types::toString(type) + "[" + peek(1).lexeme + "] " + d->name;
+        errorLog->addWarning("if you are trying to declare an array, you should use the form: "+ correctForm, peek().position);
+    }
+    
+    expect(TokenType::Semicolon, true);
+
+    return d;
 }
 
 /*
@@ -450,18 +485,14 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
 std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 {
     //costruzione del tipo di ritorno
-    Type returnType;
+    Type returnType = parseDeclarationType();
 
-    if(peek(1).type == TokenType::LBracket) {
-        returnType = parseArrayType();
-    } else {
-        returnType = Type{types::toPrimitiveType(advance().lexeme)};
-    }
+    auto function = make_unique_stmt<FunctionStmt>();
 
     std::string identifier = peek().lexeme; // consuma nome funzione
     bool valid = expect(TokenType::Identifier);
 
-    if(returnType.isError()) errorLog->addError("error: returning <errortype> in function: " + identifier);
+    if(returnType.isError()) errorLog->addError("error: returning <errortype> in function: " + identifier, peek().position);
     if(!valid) {
         recoveryHandler.synchronize({TokenType::TypeKeyword});
         return make_unique_stmt<ErrorStmt>();
@@ -472,7 +503,12 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
     // --- parametri --- //
     std::vector<FunctionParam> params;
 
-    while(!check(TokenType::RParen) && !isAtEnd())
+    auto atListEnd = [&] {
+        return check(TokenType::RParen) || check(TokenType::LBrace)
+            || check(TokenType::Semicolon) || isAtEnd();
+    };
+
+    while(!atListEnd())
     {
         bool isConst = false;
         if(check(TokenType::ConstKeyword)) {
@@ -480,29 +516,31 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
             isConst = true;
         }
 
-        Type paramType;
-        if(peek(1).type == TokenType::LBracket) {
-            paramType = parseArrayType();
-        } else {
-            paramType = Type{types::toPrimitiveType(advance().lexeme)}; // consuma tipo parametro
+        Type paramType = parseDeclarationType();
 
-            if(paramType.is(PrimitiveType::Void)) {
-                errorLog->addError("function parameter cannot be of type void", peek().position);
-            }
+        if(paramType.is(PrimitiveType::Void)) {
+            errorLog->addError("function parameter cannot be of type void", peek().position);
+        }
+
+        if(!check(TokenType::Identifier)) 
+        {
+            errorLog->addError("expected a parameter name in function '" + identifier + "'", peek().position);
+            // ciclo di sync (la recovery consumerebbe anche l'ultimo token)
+            while(!isAtEnd() && !check(TokenType::RParen) && !check(TokenType::Comma) &&
+                !check(TokenType::Semicolon) && !check(TokenType::LBrace)) advance();
         } 
+        else {
+            std::string paramName = advance().lexeme;  // legge il nome del parametro
+            params.push_back(FunctionParam(paramType, paramName, isConst));
+        }
 
-        std::string paramName = advance().lexeme;   // consuma nome parametro 
-        params.push_back(FunctionParam(paramType, paramName, isConst));
-
-        if(check(TokenType::Comma))
-            advance(); // consuma ',' se c'è un altro parametro
+        if(!check(TokenType::RParen)) expect(TokenType::Comma, true);
     }
 
     expect(TokenType::RParen, true);
 
     auto body = parseScopeStmt();
 
-    auto function = make_unique_stmt<FunctionStmt>();
     function->name = identifier;
     function->returnType = returnType;
     function->params = std::move(params);
@@ -540,14 +578,15 @@ std::unique_ptr<Stmt> Parser::parseReturnStmt()
 
 std::unique_ptr<Stmt> Parser::parseIfStmt()
 {
+    auto ifStmt = make_unique_stmt<IfStmt>();
+
     advance();                      //consuma 'if' oppure 'elif'
     expect(TokenType::LParen, true);
     auto condition = parseExpr();   // Lettura della condizione tra parentesi
     expect(TokenType::RParen, true);
 
     // if body
-    std::unique_ptr<Stmt> body;
-    body = parseBranchBody();
+    std::unique_ptr<Stmt> body = parseBranchBody();
 
     // --- elif --- //
     std::unique_ptr<Stmt> elseBranch = nullptr;
@@ -564,7 +603,6 @@ std::unique_ptr<Stmt> Parser::parseIfStmt()
     }
 
     // --- nodo if --- //
-    auto ifStmt = make_unique_stmt<IfStmt>();
     ifStmt->condition = std::move(condition);
     ifStmt->thenBranch = std::move(body);
     ifStmt->elseBranch = std::move(elseBranch);
@@ -583,10 +621,9 @@ std::unique_ptr<Stmt> Parser::parseIfStmt()
 
 std::unique_ptr<Stmt> Parser::parseForStmt()
 {
-    advance(); //consuma 'for'
-
     auto forStmt = make_unique_stmt<ForStmt>();
 
+    advance(); //consuma 'for'
     expect(TokenType::LParen, true);
 
     // --- controllo init --- //
@@ -631,6 +668,8 @@ std::unique_ptr<Stmt> Parser::parseForStmt()
 
 std::unique_ptr<Stmt> Parser::parseWhileStmt()
 {
+    auto wStmt = make_unique_stmt<WhileStmt>();
+
     advance(); //consuma 'while'
 
     expect(TokenType::LParen, true);
@@ -639,7 +678,6 @@ std::unique_ptr<Stmt> Parser::parseWhileStmt()
 
     auto body = parseBranchBody();
 
-    auto wStmt = make_unique_stmt<WhileStmt>();
     wStmt->condition = std::move(cond);
     wStmt->body = std::move(body);
 
@@ -652,14 +690,13 @@ std::unique_ptr<Stmt> Parser::parseWhileStmt()
 
 std::unique_ptr<Stmt> Parser::parseSwitchStmt()
 {
+    auto _switch = make_unique_stmt<SwitchStmt>();
     advance(); //consuma switch
 
     expect(TokenType::LParen, true);
     auto cond = parseExpr();
     expect(TokenType::RParen, true);
 
-    //creazione dello switch
-    auto _switch = make_unique_stmt<SwitchStmt>();
     _switch->scrutinee = std::move(cond);
 
     bool foundDefault = false;
@@ -678,17 +715,18 @@ std::unique_ptr<Stmt> Parser::parseSwitchStmt()
                 _switch->_default = std::move(parseDefaultStmt());
                 foundDefault = true;
             } else {
-                errorLog->addError("invalid second default in switch", tokens.at(currentPos).position);
+                errorLog->addError("invalid second default in switch", peek().position);
+                recoveryHandler.synchronize({TokenType::CaseKeyword, TokenType::RBrace});
             }
         }
         else {
-            errorLog->addError("invalid word in stmt body: " + typeToString(peek().type));
+            errorLog->addError("invalid word in stmt body: " + typeToString(peek().type), peek().position);
             return make_unique_stmt<ErrorStmt>();
         }
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected '}' before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected '}' before end of file", peek().position);
     } else {
         bool closed = expect(TokenType::RBrace, true);
 
@@ -718,15 +756,13 @@ std::unique_ptr<CaseStmt> Parser::parseCaseStmt()
     expect(TokenType::Colon, true);
 
     while(!isAtEnd() && peek().type != TokenType::CaseKeyword && peek().type != TokenType::RBrace 
-    && peek().type != TokenType::DefaultKeyword)
+        && peek().type != TokenType::DefaultKeyword)
     {
-        auto st = parseStatement();
-
-        _case->body.push_back(std::move(st));
+        _case->body.push_back(std::move(parseStatement()));
     }
 
     if(isAtEnd()) {
-        errorLog->addError("Expected case, default stmt or close brace before end of file", tokens.at(currentPos).position);
+        errorLog->addError("Expected case, default stmt or close brace before end of file", peek().position);
     }
 
     if(check(TokenType::CaseKeyword)) {
@@ -745,11 +781,10 @@ std::unique_ptr<CaseStmt> Parser::parseCaseStmt()
 
 std::unique_ptr<DefaultStmt> Parser::parseDefaultStmt()
 {
-    advance(); //consuma default
-
-    expect(TokenType::Colon, true);
-
     auto _default = make_unique_stmt<DefaultStmt>();
+
+    advance(); //consuma default
+    expect(TokenType::Colon, true);
 
     while(!isAtEnd() && peek().type != TokenType::RBrace && peek().type != TokenType::CaseKeyword) {
         auto st = parseStatement();
@@ -758,11 +793,11 @@ std::unique_ptr<DefaultStmt> Parser::parseDefaultStmt()
     }
 
     if(isAtEnd()) {
-        errorLog->addError("expected '}' to close switch stmt before end of file", tokens.at(currentPos).position);
+        errorLog->addError("expected '}' to close switch stmt before end of file", peek().position);
     }
 
     if(check(TokenType::CaseKeyword)) {
-        errorLog->addError("invalid case stmt in default", tokens.at(currentPos).position);
+        errorLog->addError("invalid case stmt in default", peek().position);
     }
 
     return _default;
@@ -776,12 +811,12 @@ std::unique_ptr<Stmt> Parser::parseNamespaceStmt()
 {
     advance(); //consuma namespace
 
+    auto _namespace = make_unique_stmt<NamespaceStmt>();
+    
     if(!check(TokenType::Identifier)) {
         errorLog->addError("expected identifier after namespace declaration keyword", peek().position);
         return make_unique_stmt<ErrorStmt>();
-    }
-
-    auto _namespace = make_unique_stmt<NamespaceStmt>();
+    }    
     _namespace->name = advance().lexeme;
     
     expect(TokenType::LBrace, true);
@@ -804,6 +839,7 @@ std::unique_ptr<Stmt> Parser::parseNamespaceStmt()
 
 std::unique_ptr<Stmt> Parser::parsePrintStmt()
 {
+    auto print = make_unique_stmt<PrintStmt>();
     advance(); //consuma print
 
     expect(TokenType::LParen, true);
@@ -812,7 +848,6 @@ std::unique_ptr<Stmt> Parser::parsePrintStmt()
 
     expect(TokenType::Semicolon, true);
 
-    auto print = make_unique_stmt<PrintStmt>();
     print->content = std::move(expr);
 
     return print;
@@ -827,15 +862,52 @@ std::unique_ptr<Stmt> Parser::parsePrintStmt()
 
 std::unique_ptr<Stmt> Parser::parseInputStmt()
 {
+    auto read = make_unique_stmt<InputStmt>();
     advance(); //consuma keyword
 
     std::unique_ptr<Expr> expr = parseExpr();
     expect(TokenType::Semicolon, true);
 
-    auto read = make_unique_stmt<InputStmt>();
     read->target = std::move(expr);
 
     return read;
+}
+
+/*
+ * Esegue il parsing della dichiarazione di una struttura.
+ * Questa dichiarazione corrisponde alla creazione di un prototipo.
+ */
+
+std::unique_ptr<Stmt> Parser::parseStructStmt()
+{
+    std::unique_ptr<StructStmt> structstmt = make_unique_stmt<StructStmt>();
+
+    advance(); //consuma keyword
+    
+    std::string name = peek().lexeme;
+    structstmt->name = std::move(name);
+
+    bool valid = expect(TokenType::Identifier);
+
+    if(!valid) {
+        recoveryHandler.synchronize({TokenType::Semicolon, TokenType::RBrace});
+        return make_unique_stmt<ErrorStmt>();
+    }
+
+    expect(TokenType::LBrace, true);
+    
+    while(!check(TokenType::RBrace) && !isAtEnd()) {
+        structstmt->members.push_back(std::move(parseStatement()));
+    }
+    
+    if(isAtEnd()) {
+        errorLog->addError("expected '}' in struct definition before end of file", peek().position);
+        return make_unique_stmt<ErrorStmt>();
+    }
+    expect(TokenType::RBrace);
+    expect(TokenType::Semicolon, true);
+
+    return structstmt;
 }
 
 /**
@@ -884,7 +956,7 @@ std::unique_ptr<Expr> Parser::parseAssignment()
     auto parseAssign = [&]() -> std::unique_ptr<Expr> 
     {
         if(!target->isLValue()) {
-            errorLog->addError("could not resolve an assignment on an expression which is not an lvalue");
+            errorLog->addError("could not resolve an assignment on an expression which is not an lvalue", peek().position);
             recoveryHandler.synchronize({TokenType::Semicolon});
             return make_unique_expr<ErrorExpr>();
         }
@@ -1146,7 +1218,7 @@ std::unique_ptr<Expr> Parser::parseFactor()
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
-    else if(check(TokenType::Minus) || check(TokenType::Plus))
+    else if(check(TokenType::Minus) || check(TokenType::Plus) || check(TokenType::LogicalNot))
     {
         return parseUnaryOpExpr();
     }
@@ -1235,7 +1307,7 @@ std::unique_ptr<Expr> Parser::parseArrayLiteralExpr()
     while(!check(TokenType::RBracket) && !isAtEnd()) 
     {
         arr->elements.push_back(parseExpr());
-        if(check(TokenType::Comma)) advance();
+        if(!check(TokenType::RBracket)) expect(TokenType::Comma, true);
     }
     expect(TokenType::RBracket, true);
 
@@ -1256,8 +1328,7 @@ std::unique_ptr<Expr> Parser::parseFunctionCallExpr(QualifiedName nameInfo)
     {
         args.push_back(parseExpr());
 
-        if(check(TokenType::Comma))
-            advance(); // consuma ',' se c'è un altro argomento
+        if(!check(TokenType::RParen)) expect(TokenType::Comma, true); // consuma ',' se c'è un altro argomento
     }
     expect(TokenType::RParen, true);
 

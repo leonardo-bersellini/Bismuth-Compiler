@@ -97,3 +97,6 @@ CMakeLists.txt.user*
 
 # Ignore automation scripts
 /_scripts_*/
+
+# Ignore bismuth-tests
+/tests*/

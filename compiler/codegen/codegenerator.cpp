@@ -159,6 +159,24 @@ llvm::Type* CodeGenerator::getLLVMType(const Type &type)
         [this](const ArrayType& a) -> llvm::Type* {
             return llvm::ArrayType::get(getLLVMType(Type(a.elementType)), a.size);
         },
+        [this](const StructType& s) -> llvm::Type* {
+            // se il tipo esiste già nel contesto viene restituito (evita duplicazione)
+            llvm::StructType* sTy = llvm::StructType::getTypeByName(Context, s._typename);
+            if(sTy) return sTy;
+
+            const StructPrototype* proto = structTable().find(s._typename);
+            if(!proto) throw std::runtime_error("unknown struct type: " + s._typename);
+
+            //creazione del tipo llvm::StructType senza corpo
+            llvm::StructType* st = llvm::StructType::create(Context, s._typename);
+
+            std::vector<llvm::Type*> members;
+            for(const StructMember& m : proto->members)
+                members.push_back(getLLVMType(m.getType()));
+
+            st->setBody(members);
+            return st;
+        }
     }, type.category);
 }
 
@@ -268,23 +286,6 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
 }
 
 /*
- * Questa funzione permette di risalire al tipo allocato in una variabile letta tramite lookup,
- * ritornando il tipo contenuto in base alla natura dell'llvm::Value.
- */
-
-llvm::Type* CodeGenerator::getAllocatedType(llvm::Value* ptr)
-{
-    if (auto* alloc = llvm::dyn_cast<llvm::AllocaInst>(ptr))
-        return alloc->getAllocatedType();
-    if (auto* glob = llvm::dyn_cast<llvm::GlobalVariable>(ptr))
-        return glob->getValueType();
-    if (auto* gep = llvm::dyn_cast<llvm::GetElementPtrInst>(ptr))
-        return gep->getResultElementType();
-
-    throw std::runtime_error("codegen internal error: unexpected pointer kind in getAllocatedType");
-}
-
-/*
  * Funzione che applica le conversioni implicite di tipo ai valori.
  * Questa funzione applica in automatico le conversioni fisiche di valore tramite api llvm,
  * ai values (llvm::Value*) di llvm.
@@ -322,12 +323,41 @@ llvm::Value* CodeGenerator::castValue(llvm::Value *value, PrimitiveType from, Pr
 }
 
 /*
+ * Risolve il nome di una variabile, ritornando il puntatore llvm della variabile a 
+ * cui quel nome si riferisce in quel punto del programma.
+ * Permette di centralizzare la logica di risoluzione di una variabile.
+ * In base alla posizione nel codice, la funzione esegue vari controlli per determinare a 
+ * quale simbolo quel nome si riferisce, e come leggerne il valore.
+ */
+VarInfo CodeGenerator::resolveVariable(const std::string& name)
+{
+    // 1. Scope locali, lo shadowing locale vince
+    if(auto local = scopeStack.lookupLocal(name)) {
+        return *local;
+    }
+
+    // 2. Simboli definiti in un namespace (globali con nome mangled),
+    // lette dal namespace più interno (vicino) a quello più esterno
+    for(const std::string& candidate : namespaceTable->mangledCandidates(name))
+    {
+        if(auto g = scopeStack.lookupGlobal(candidate)) 
+            return VarInfo(g, getType(g->getValueType()), false);
+    }
+
+    // 3. Variabili globali
+    if(auto g = scopeStack.lookupGlobal(name))
+        return VarInfo(g, getType(g->getValueType()), false);
+
+    throw std::runtime_error("codegen internal error: undeclared symbol '" + name + "'");
+}
+
+/*
  * Funzione di utility della codegeneration, permette di risalire all'indirizzo di alloca
  * di una variabile (considerata lvalue).
  * Risponde alla necessità di risalire all'indirizzo delle variabili su cui salvare un valore.
  */
 
-llvm::Value* CodeGenerator::generateLValueAddress(const Expr* target)
+VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
 {
     if(auto varExpr = dynamic_cast<const VariableExpr*>(target)) 
     {
@@ -335,36 +365,57 @@ llvm::Value* CodeGenerator::generateLValueAddress(const Expr* target)
         {
             // variabile qualificata
             std::string mangled = namespaceTable->mangleQualifiedName(varExpr->qualifiers, varExpr->name);
-            llvm::Value* global = Module->getGlobalVariable(mangled);
+            llvm::GlobalVariable* global = Module->getGlobalVariable(mangled);
 
             if(!global) {
                 throw std::runtime_error("codegen internal error: qualified global variable not found: " + mangled);
             }
             
-            return global;
+            return VarInfo(global, getType(global->getValueType()), false);
         }
 
-        return scopeStack.lookupSymbol(varExpr->name).value(); // ritorna direttamente l'AllocaInst*
+        return resolveVariable(varExpr->name); // AllocaInst* locale o GlobalVariable
     }
 
     if(auto arrAccess = dynamic_cast<const ArrayAccessExpr*>(target)) 
     {
-        // indirizzo dell'array
-        auto arr = generateLValueAddress(arrAccess->base.get());
+        // variabile dell'array base
+        VarInfo arr = generateLValueAddress(arrAccess->base.get());
         // valore scalare di index
-        auto index = generateExpr(arrAccess->index.get()).llvm_value;
+        llvm::Value* index = generateExpr(arrAccess->index.get()).llvm_value;
 
-        auto type = getAllocatedType(arr);
+        llvm::Value* base = getArrayBase(arr);
+        llvm::Type* arrTy = getLLVMType(arr.type);
 
         std::vector<llvm::Value*> idx = {
             llvm::ConstantInt::get(llvm::Type::getInt32Ty(Context), 0),
             index
         };
 
-        return Builder.CreateGEP(type, arr, idx, "arr.elem.addr");
+        // GEP per leggere il valore di un elemento
+        llvm::Value* elemAddr = Builder.CreateGEP(arrTy, base, idx, "arr.elem.addr");
+
+        const ArrayType& at = std::get<ArrayType>(arr.type.category);
+
+        return VarInfo(elemAddr, Type(at.elementType), false);
     }
 
     throw std::runtime_error("codegen internal error: unsupported lvalue expression");
+}
+
+/*
+ * Data una variabile array (var info), ritorna l'indirizzo dei dati.
+ * Permette di risalire ai dati di una variabile array, distinguendo tra un puntatore
+ * (si esegue prima un load dei dati) oppure una variabile semplice.
+ * 
+ * Questo helper è da usare ogni volta in cui si accede agli elementi di un array,
+ * partendo da un VarInfo, in modo da gestire l'eventualità di ptr.
+ */
+llvm::Value* CodeGenerator::getArrayBase(const VarInfo& arr)
+{
+    if(!arr.isPtr) return arr.llvmValue;
+
+    return Builder.CreateLoad(llvm::PointerType::getUnqual(Context), arr.llvmValue);
 }
 
 /*
@@ -585,11 +636,11 @@ void CodeGenerator::generateScopeStmt(const BlockStmt *st)
 
 void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
 {
-    std::string st_name = namespaceTable->mangleName(st->name);
-
     if(scopeStack.isGlobalScope()) 
     {
         llvm::Constant* constant;
+
+        std::string st_name = namespaceTable->mangleName(st->name);
 
         if(st->initializer)
         {   
@@ -612,8 +663,8 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
     }
 
     // alloca variabile locale (entry block)
-    auto* alloc = createEntryAlloca(getLLVMType(st->type), st_name);
-    scopeStack.declareSymbol(st_name, alloc);
+    auto* alloc = createEntryAlloca(getLLVMType(st->type), st->name);
+    scopeStack.declareSymbol(st->name, VarInfo(alloc, st->type, false));
 
     if(st->initializer) 
     {
@@ -623,12 +674,12 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
             } else {
                 //inizializzazione arr1 = arr2
                 auto varExpr = dynamic_cast<const VariableExpr*>(st->initializer.get());
-                llvm::Value* source = scopeStack.lookupSymbol(varExpr->name).value();
+                VarInfo varInfo = resolveVariable(varExpr->name);
                 
-                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(scopeStack.lookupSymbol(st_name).value()));
+                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(varInfo.type));
                 llvm::Type* elementType = arrType->getElementType();
 
-                copyArrayElements(source, alloc, arrType, elementType);
+                copyArrayElements(getArrayBase(varInfo), alloc, arrType, elementType);
             }
         } else {
             // store del valore in inizializzazione
@@ -644,8 +695,12 @@ void CodeGenerator::generateFunctionStmt(const FunctionStmt *st)
     std::string st_name = namespaceTable->mangleName(st->name);
 
     std::vector<llvm::Type*> args;
-    for(const FunctionParam& p : st->params) {
-        args.push_back(getLLVMType(p.type));
+    for(const FunctionParam& p : st->params) 
+    {
+        if(p.type.isArray())
+            args.push_back(llvm::PointerType::getUnqual(Context)); //come parametro decade ad indirizzo
+        else
+            args.push_back(getLLVMType(p.type));
     }
 
     auto *funcType = llvm::FunctionType::get(getLLVMType(st->returnType), args, false);
@@ -664,24 +719,34 @@ void CodeGenerator::generateFunctionStmt(const FunctionStmt *st)
     for(auto& arg : function->args())
     {
         const FunctionParam& p = st->params[i];
-
         arg.setName(p.name);
 
+        llvm::Type* allocType = p.type.isArray()
+            ? llvm::PointerType::getUnqual(Context)
+            : getLLVMType(p.type);
+
         //allocazione dei parametri nell'entry block
-        auto* alloc = createEntryAlloca(getLLVMType(p.type), p.name);
+        auto* alloc = createEntryAlloca(allocType, p.name);
         Builder.CreateStore(&arg, alloc);
 
-        scopeStack.declareSymbol(p.name, alloc);
+        // simbolo (ptr se array)
+        scopeStack.declareSymbol(p.name, VarInfo(alloc, p.type, p.type.isArray()));
 
         i++;
     }
 
     generateStmt(st->body.get());
 
-    //le funzioni void possono terminare senza return esplicito
-    if(!Builder.GetInsertBlock()->getTerminator()) {
+    //controllo dei terminatori
+    //una funzione void può terminare senza return (aggiunta di un return void nell'ir)
+    //una funzione non-void, per controllo semantico, ritorna in tutti i casi anche senza un 
+    //return come terminatore e quindi si può aggiungere un unreachable come terminatore esplicito
+    if(!Builder.GetInsertBlock()->getTerminator()) 
+    {
         if(st->returnType.is(PrimitiveType::Void))
             Builder.CreateRetVoid();
+        else 
+            Builder.CreateUnreachable();
     }
 
     scopeStack.pop();
@@ -963,6 +1028,9 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
             }
             return false;
         },
+        [&](const StructType& s) -> bool {
+            return false;
+        }
     }, expr.type.category);
 
     if(!handled) {
@@ -980,8 +1048,10 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
 
 void CodeGenerator::generateInputStmt(const InputStmt* st)
 {
-    llvm::Value* targetAddr = generateLValueAddress(st->target.get());
-    Type targetType = getType(getAllocatedType(targetAddr));
+    VarInfo targetInfo = generateLValueAddress(st->target.get());
+
+    llvm::Value* targetAddr = targetInfo.llvmValue;
+    Type targetType = targetInfo.type;
 
     llvm::Type* boolTy = getLLVMType(Type(PrimitiveType::Bool));
     llvm::Type* targetTy = getLLVMType(targetType);
@@ -1025,8 +1095,11 @@ void CodeGenerator::generateInputStmt(const InputStmt* st)
         },
         [&](const ArrayType& a) -> bool {
             switch(a.elementType) {
-                case PrimitiveType::Char:   getInputString(targetAddr, a.size); return true;
+                case PrimitiveType::Char:   getInputString(getArrayBase(targetInfo), a.size); return true;
             }
+            return false;
+        },
+        [&](const StructType& s) -> bool {
             return false;
         }
     }, targetType.category);
@@ -1127,13 +1200,14 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
     // Assign Expr
     else if(auto s = dynamic_cast<const AssignmentExpr*>(expr))
     {
-        auto symbol = generateLValueAddress(s->target.get());
-        Type symbolType = getType(getAllocatedType(symbol));
+        VarInfo symbol = generateLValueAddress(s->target.get());
 
-        if(symbolType.isArray()) 
+        if(symbol.type.isArray())
         {
+            llvm::Value* destination = getArrayBase(symbol);
+
             if(auto arrLit = dynamic_cast<const LiteralArrayExpr*>(s->value.get())) {
-                generateArrayAssignment(arrLit, symbol);
+                generateArrayAssignment(arrLit, destination);
             } else {
                 // assegnazione di un array ad un altro: arr1 = arr2;
                 auto varExpr = dynamic_cast<const VariableExpr*>(s->value.get());
@@ -1143,85 +1217,84 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
                     std::string mangled = namespaceTable->mangleQualifiedName(varExpr->qualifiers, varExpr->name);
                     source = Module->getGlobalVariable(mangled);
                 } else {
-                    source = scopeStack.lookupSymbol(varExpr->name).value();
+                    source = getArrayBase(resolveVariable(varExpr->name));
                 }
 
-                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(symbol));
+                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(symbol.type));
                 llvm::Type* elementType = arrType->getElementType();
 
-                copyArrayElements(source, symbol, arrType, elementType);
+                copyArrayElements(source, destination, arrType, elementType);
             }
-            return ExprGenResult{symbol, symbolType};
+            return ExprGenResult{destination, symbol.type};
 
         } else {
             auto value = generateExpr(s->value.get());
             // conversione dal tipo del valore al tipo della variabile
-            auto casted = castValue(value.llvm_value, value.type.asPrimitive(), getType(getAllocatedType(symbol)).asPrimitive());
+            auto casted = castValue(value.llvm_value, value.type.asPrimitive(), symbol.type.asPrimitive());
 
-            Builder.CreateStore(casted, symbol);
+            Builder.CreateStore(casted, symbol.llvmValue);
 
-            return ExprGenResult{casted, symbolType};
+            return ExprGenResult{casted, symbol.type};
         }
     }
 
     // Operator-Composed Assignment Expr
     else if(auto s = dynamic_cast<const OpComposedAssignmentExpr*>(expr))
     {
-        llvm::Value* symbol = generateLValueAddress(s->assignment->target.get());
-        Type symbolType = getType(getAllocatedType(symbol));
+        VarInfo symbol = generateLValueAddress(s->assignment->target.get());
 
-        auto loadSymbol = Builder.CreateLoad(getAllocatedType(symbol), symbol);
+        auto loadSymbol = Builder.CreateLoad(getLLVMType(symbol.type), symbol.llvmValue);
         auto rhsValue = generateExpr(s->assignment->value.get());
 
-        ExprGenResult currentValue{loadSymbol, symbolType};
+        ExprGenResult currentValue{loadSymbol, symbol.type};
         ExprGenResult opResult = generateBinaryOp(s->op, currentValue, rhsValue);
 
-        auto casted = castValue(opResult.llvm_value, opResult.type.asPrimitive(), symbolType.asPrimitive());
+        auto casted = castValue(opResult.llvm_value, opResult.type.asPrimitive(), symbol.type.asPrimitive());
 
-        Builder.CreateStore(casted, symbol);
+        Builder.CreateStore(casted, symbol.llvmValue);
 
-        return ExprGenResult{casted, symbolType};
+        return ExprGenResult{casted, symbol.type};
     }
 
     // Variable Expression
     else if(auto s = dynamic_cast<const VariableExpr*>(expr))
     {
-        llvm::Value *val = nullptr;
-        Type type;
+        VarInfo var;
 
         if(!s->qualifiers.empty()) 
         {
             //variabile qualified, cerca direttamente nel module tramite nome qualified
             std::string mangled = namespaceTable->mangleQualifiedName(s->qualifiers, s->name);
-            val = Module->getGlobalVariable(mangled);
-            type = getType(getAllocatedType(val));
+            llvm::GlobalVariable* g = Module->getGlobalVariable(mangled);
+
+            var = VarInfo{g, getType(g->getValueType()), false};
 
         } else {
             //nome singolo, carca nello scope
-            val = scopeStack.lookupSymbol(s->name).value();
-            type = getType(getAllocatedType(val));
+            var = resolveVariable(s->name);
         }
 
-        if(type.isArray()) {
-            // non si può eseguire un load singolo su un array
-            return ExprGenResult{val, type};
-        }
+        llvm::Type* llvmTy = getLLVMType(var.type);
+
+        if(var.type.isArray())
+            // evita load singolo su un array
+            return ExprGenResult{getArrayBase(var), var.type};
 
         return ExprGenResult {
-            Builder.CreateLoad(getAllocatedType(val), val, s->name), 
-            type,
+            Builder.CreateLoad(llvmTy, var.llvmValue, s->name), 
+            var.type,
         };
     }
 
     // Array Access Expr
     else if(auto s = dynamic_cast<const ArrayAccessExpr*>(expr))
     {
-        llvm::Value* baseAddr = generateLValueAddress(s->base.get());
-        llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getAllocatedType(baseAddr));
+        VarInfo base = generateLValueAddress(s->base.get());
+        llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(base.type));
         llvm::Type* llvmTy = arrType->getElementType();
 
         //indirizzo del singolo elemento generato dall'accesso (indirizzo di arr[i])
-        llvm::Value* addr = generateLValueAddress(s); 
+        llvm::Value* addr = generateLValueAddress(s).llvmValue; 
 
         return ExprGenResult{Builder.CreateLoad(llvmTy, addr), Type(getType(llvmTy))};
     }
@@ -1273,7 +1346,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         }
 
         return ExprGenResult {
-            Builder.CreateCall(callee, args, func_name),
+            Builder.CreateCall(callee, args),
             getType(callee->getReturnType())
         };
     }

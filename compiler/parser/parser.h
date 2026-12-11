@@ -27,7 +27,7 @@ private:
     ErrorLog* errorLog;
     RecoveryHandler recoveryHandler;
 
-    Token peek(int offset = 0) const;
+    const Token& peek(std::size_t offset = 0) const;
     Token advance();
 
     bool isAtEnd() const;
@@ -46,6 +46,7 @@ private:
     std::unique_ptr<Stmt> parseStatement();
 
     std::unique_ptr<Stmt> parseBranchBody();
+    Type parseDeclarationType();
     Type parseArrayType(); 
     QualifiedName resolveQualifiedName();
 
@@ -62,6 +63,7 @@ private:
     std::unique_ptr<Stmt> parseNamespaceStmt();
     std::unique_ptr<Stmt> parsePrintStmt();
     std::unique_ptr<Stmt> parseInputStmt();
+    std::unique_ptr<Stmt> parseStructStmt();
     
 
     std::unique_ptr<Expr> parseExpr();

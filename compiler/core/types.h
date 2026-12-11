@@ -45,6 +45,17 @@ struct ArrayType
 
 };
 
+struct StructType
+{
+    StructType(const std::string& name) : _typename(name) {}
+    // il tipo di struct è costituito solo dal suo nome (nome del prototipo)
+    std::string _typename;
+
+    bool operator==(const StructType& other) const {
+        return this->_typename == other._typename;
+    }
+};
+
 /*
  * Type
  * Type rappresenta il tipo di una variabile, che può essere primitivo o di un tipo più 
@@ -54,7 +65,7 @@ struct ArrayType
  */
 
 // variante: possibili tipi assunti da Type
-using TypeCategory = std::variant<PrimitiveType, ArrayType>;
+using TypeCategory = std::variant<PrimitiveType, ArrayType, StructType>;
 
 struct Type {
 public:
@@ -68,10 +79,15 @@ public:
         return std::holds_alternative<ArrayType>(category);
     }
 
+    bool isStruct() const {
+        return std::holds_alternative<StructType>(category);
+    }
+
     bool isError() const {
         return std::visit(TypeVisitor{
             [](const PrimitiveType& p) { return p == PrimitiveType::Error; },
-            [](const ArrayType& a) { return a.elementType == PrimitiveType::Error; }
+            [](const ArrayType& a) { return a.elementType == PrimitiveType::Error; },
+            [](const StructType& s) { return false; }
         }, category);
     }
 
@@ -131,6 +147,9 @@ inline bool types::isAssignmentCompatible(Type destination, Type source)
         [](const PrimitiveType& d, const ArrayType& s) -> bool {
             return false;
         },
+        [](const PrimitiveType& p, const StructType& s) -> bool {
+            return false;
+        },
         [](const ArrayType& d, const PrimitiveType s) -> bool {
             return false;
         },
@@ -139,7 +158,18 @@ inline bool types::isAssignmentCompatible(Type destination, Type source)
             if(d.elementType != s.elementType) return false;
             return d.size == s.size;
         },
-
+        [](const ArrayType& a, const StructType& s) -> bool {
+            return false;
+        },
+        [](const StructType& s, const StructType& t) -> bool {
+            return s == t;
+        },
+        [](const StructType& s, const PrimitiveType& p) -> bool {
+            return false;
+        },
+        [](const StructType& s, const ArrayType& a) -> bool {
+            return false;
+        },
     }, destination.category, source.category);
 }
 
@@ -330,6 +360,9 @@ inline std::string types::toString(const Type& type) {
             std::string base_type = toString(Type{a.elementType});
             return base_type + "[" + std::to_string(a.size) + "]";
         },
+        [](const StructType& s) -> std::string {
+            return s._typename;
+        }
 
     }, type.category);
 }

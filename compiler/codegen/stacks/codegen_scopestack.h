@@ -6,6 +6,7 @@
 
 #include <llvm/IR/Value.h>
 
+#include "core/types.h"
 #include "utils/stack/scope_stack.h"
 
 /*
@@ -16,17 +17,39 @@
  * correttezza, implementa direttamente i typename necessari per il codegen.
  */
 
-class AllocaScopeStack : public scope_stack<std::string, llvm::Value*>
+struct VarInfo
+{
+    VarInfo() = default;
+    
+    VarInfo(llvm::Value* v, Type t, bool ptr)
+        : llvmValue(v), type(t), isPtr(ptr) {}
+
+    llvm::Value* llvmValue;
+    Type type;
+    bool isPtr;
+};
+
+class AllocaScopeStack : public scope_stack<std::string, VarInfo>
 {
 public:
 
     /*
-    * Cerca un simbolo per nome, scorrendo lo stack in ordine inverso: dallo scope più
-    * interno (corrente) verso quello più esterno, per rispettare lo shadowing.
-    * Se non trovato in nessun livello, il programma lancia un eccezione. Si tratta di un
-    * bug interno del compiler, l'analisi semantica avrebbe dovuto bloccarlo.
-    */
-    std::optional<llvm::Value*> lookupSymbol(const std::string& name) const override 
+     * Override del metodo base dello scopestack. Nel codegenerator, questo metodo è
+     * inutile, poichè le sue responsabilità sono già suddivise in lookupGlobal e lookupLocal.
+     * Questo metodo non può essere rimosso poichè sarebbe comunque accessibile la versione della
+     * classe base.  
+     */
+    std::optional<VarInfo> lookupSymbol(const std::string& name) const override 
+    {
+        throw std::runtime_error("this method should not be used");
+    }
+
+    /*
+     * Cerca un simbolo per nome solo negli scope locali, dal più interno al più esterno.
+     * Permette di determinare se un nome è un simbolo dello scope che si sta generando. 
+     * Ritorna nullopt se il simbolo non è presente. Non lancia eccezioni.
+     */
+    std::optional<VarInfo> lookupLocal(const std::string& name) const
     {
         for (auto it = this->m_stack.rbegin(); it != this->m_stack.rend(); ++it)
         {
@@ -35,11 +58,6 @@ public:
                 return found->second;
             }
         }
-
-        auto g = lookupGlobal(name);
-        if(g) return g;
-
-        throw std::runtime_error("codegen internal error: undeclared symbol '" + name + "'");
         return std::nullopt;
     }
 

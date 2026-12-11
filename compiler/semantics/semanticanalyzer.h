@@ -10,6 +10,7 @@
 
 #include "utils/stack/scope_stack.h"
 #include "utils/namespace/namespace.h"
+#include "utils/struct/struct_registry.h"
 
 // struttura di ritorno dell'analisi delle espressioni, racchiude i dati di analisi
 struct ExprAnalysisResult {
@@ -30,7 +31,7 @@ public:
 private:
     // Permette una lista di scope diversi, insieme di tabelle dei simboli
     scope_stack<std::string, Symbol> scopeStack; 
-        
+    
     // Funzione corrente (se esiste)
     const FunctionSymbol* currentFunction = nullptr; 
 
@@ -52,6 +53,7 @@ private:
     void analyzeNamespace(const NamespaceStmt* s);
     void analyzePrint(const PrintStmt* s);
     void analyzeInput(const InputStmt* s);
+    void analyzeStruct(const StructStmt* s);
 
     void analyzeCase(const CaseStmt* s, const PrimitiveType& switch_type);
     void analyzeDefault(const DefaultStmt* s);

@@ -29,6 +29,7 @@ inline const std::unordered_map<std::string, TokenType> keywords = {
     {"namespace", TokenType::NamespaceKeyword},
     {"print", TokenType::PrintKeyword},
     {"read", TokenType::InputKeyword},
+    {"struct", TokenType::StructKeyword},
 };
 
 #endif // KEYWORDS_H

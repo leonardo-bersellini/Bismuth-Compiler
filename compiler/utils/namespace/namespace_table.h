@@ -197,7 +197,7 @@ public:
      * Restituisce un nome mangled a partire dai parametri forniti, in modo 
      * indipendente dallo stato corrente della tabella.
      */
-    std::string mangleQualifiedName(const Qualifiers& q, const std::string& name)
+    std::string mangleQualifiedName(const Qualifiers& q, const std::string& name) const
     {
         std::string result = "NS_";
 
@@ -207,6 +207,36 @@ public:
         result += name;
 
         return result;
+    }
+
+    /*
+     * Prende un nome semplice e restituisce una serie di candidati possibili.
+     * Ogni candidato è un nome mangled che potrebbe corrispondere al nome dato come
+     * parametro (che sarebbe la sua versione non mangled).
+     * Lavora dal livelo più interno a quello più esterno, per restituire i risultati in ordine
+     * di vicinanza dal sito di chiamata.
+     * La funzione restituisce tutti i nomi possibili in base alla posizione corrente ed alla key.
+     * Sta al chiamante controllare quali sono simboli validi.
+     */
+    std::vector<std::string> mangledCandidates(const std::string& key) const
+    {
+        if(!currentNamespace) return {};
+
+        std::vector<std::string> candidates;
+
+        // percorso dalla radice al namespace corrente
+        std::vector<std::string> path;
+        for(Namespace* n = currentNamespace; n != nullptr; n = n->parent) {
+            path.insert(path.begin(), n->name);
+        }
+
+        // dal percorso completo fino al solo namespace radice
+        for(std::size_t len = path.size(); len > 0; --len) {
+            std::vector<std::string> prefix(path.begin(), path.begin() + len);
+            candidates.push_back(mangleQualifiedName(prefix, key));
+        }
+
+        return candidates;
     }
     
 private:
@@ -234,7 +264,5 @@ private:
     }
     
 };
-
-
 
 #endif //NAMESPACE_TABLE_H

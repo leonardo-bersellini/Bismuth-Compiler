@@ -7,6 +7,7 @@
 
 #include "commandlineparser/commandlineparser.h"
 
+#include "sourcemanager/sourcemanager.h"
 #include "preprocessor/preprocessor.h"
 #include "lexer/lexer.h"
 #include "parser/parser.h"
@@ -106,7 +107,7 @@ int CompilerDriver::run(int argc, char* argv[])
 }
 
 /*
- * Questa funzione si occupa di inizializzare la classe qt QCommandLineParser,
+ * Questa funzione si occupa di inizializzare la classe CommandLineParser,
  * (utilizzata come parser degli argomenti a riga di comando), con i flag e gli argomenti
  * posizionali conservati nelle tabelle delle flag, in flags.h
  */
@@ -299,10 +300,12 @@ int CompilerDriver::execute(const CompilerOptions &options)
 
 bool CompilerDriver::compilePipeline(const std::string &source, const CompilerOptions &options)
 {
+    SourceManager sourceManager;
+    ErrorLog errorLog(sourceManager);
+
     PreProcessor preprocessor;
     Parser parser;
     SemanticAnalyzer analyzer;
-    ErrorLog errorLog;
     CodeGenerator codegen;
 
     NamespaceTable namespaceTable;
@@ -315,7 +318,7 @@ bool CompilerDriver::compilePipeline(const std::string &source, const CompilerOp
     }
 
     // Lettura e parsing del codice, indipendente dai flags
-    const std::vector<Token> tokens = preprocessor.process(options.inputFile, errorLog);
+    const std::vector<Token> tokens = preprocessor.process(options.inputFile, errorLog, sourceManager);
 
     if(errorLog.hasErrors())
     {
