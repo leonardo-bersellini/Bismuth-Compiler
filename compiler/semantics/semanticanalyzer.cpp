@@ -222,9 +222,9 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         ExprAnalysisResult initResult = analyzeExpr(s->initializer.get());
 
         if (!types::isAssignmentCompatible(s->type, initResult.type)) {
-            errorLog->addError("tipo incompatibile nell'inizializzazione di " + s->name + "  " +
-                                "[confronto tra " + types::toString(s->type) + " e " 
-                                + types::toString(initResult.type) + "]", s->position);
+            errorLog->addError("incompatible type in initialization of '" + s->name + "'  " +
+                                "(comparing " + types::toString(s->type) + " and " 
+                                + types::toString(initResult.type) + ")", s->position);
         }
     }
 
@@ -710,9 +710,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeAssignmentExpr(const AssignmentExpr*
     ExprAnalysisResult valueResult = analyzeExpr(s->value.get());
 
     if(!types::isAssignmentCompatible(targetResult.type, valueResult.type)) {
-        errorLog->addError("tipo incompatibile nell'assegnazione a " + s->target_name + "  " +
-                        "[confronto tra " + types::toString(targetResult.type) + " e " 
-                        + types::toString(valueResult.type) + "]", s->position);
+        errorLog->addError("incompatible type in assignment of '" + s->target_name + "' " +
+                        "(comparing " + types::toString(targetResult.type) + " and " 
+                        + types::toString(valueResult.type) + ")", s->position);
         return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
@@ -729,9 +729,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeOpComposedAssignmentExpr(const OpCom
     ExprAnalysisResult targetResult = analyzeExpr(s->assignment->target.get());
     ExprAnalysisResult valueResult = analyzeExpr(s->assignment->value.get());
 
-    PrimitiveType resultType = types::binaryResultType(s->op, targetResult.type.asPrimitive(), valueResult.type.asPrimitive());
+    Type resultType = types::binaryResultType(s->op, targetResult.type, valueResult.type);
 
-    if(resultType == PrimitiveType::Error) {
+    if(resultType.isError()) {
         errorLog->addError("invalid operator " + typeToString(s->op) + "= for specified operands. " +
                            "operands types are " + types::toString(targetResult.type) + " and " + types::toString(valueResult.type), s->position);
         return ExprAnalysisResult(Type(PrimitiveType::Error));
@@ -859,7 +859,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeUnaryExpr(const UnaryExpr* s)
     //recursive call
     ExprAnalysisResult operandResult = analyzeExpr(s->operand.get());
 
-    Type resultType = Type(types::unaryResultType(s->op, operandResult.type.asPrimitive()));
+    Type resultType = Type(types::unaryResultType(s->op, operandResult.type));
 
     if (resultType.is(PrimitiveType::Error) && !operandResult.type.is(PrimitiveType::Error)) {
         errorLog->addError("invalid unary operator for type  " +
@@ -881,9 +881,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeBinaryOperation(const BinaryExpr *ex
     Type leftType = analyzeExpr(expr->left.get()).type;
     Type rightType = analyzeExpr(expr->right.get()).type;
 
-    PrimitiveType resultType = types::binaryResultType(expr->op, leftType.asPrimitive(), rightType.asPrimitive());
+    Type resultType = types::binaryResultType(expr->op, leftType.asPrimitive(), rightType.asPrimitive());
 
-    if(resultType == PrimitiveType::Error) {
+    if(resultType.isError()) {
         errorLog->addError("operator" + typeToString(expr->op) + " : invalid operation between types " +
                 types::toString(leftType) + " and " + types::toString(rightType), expr->position);
 

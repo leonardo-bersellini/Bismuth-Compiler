@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.18.0
+    VERSION 0.18.1
     LANGUAGES CXX
     DESCRIPTION "Bismuth: compilatore sviluppato in C++ e LLVM"
 )
@@ -47,6 +47,12 @@ add_library(BismuthCore STATIC
   compiler/core/symbols.h 
   compiler/core/tokens.h 
   compiler/core/types.h
+
+  compiler/core/types/include.h
+  compiler/core/types/details/table.h
+  compiler/core/types/details/promotion.h
+  compiler/core/types/details/operators.h
+  compiler/core/types/details/operators.cpp
 
   compiler/driver/compilerdriver.cpp 
   compiler/driver/compilerdriver.h 

@@ -65,6 +65,7 @@ private:
     llvm::Constant* getDefaultValue(const Type& type);
     llvm::Constant* getConstantFromLiteral(const Expr* literal);
     llvm::Value* castValue(llvm::Value* value, PrimitiveType from, PrimitiveType to);
+    llvm::Value* coerceValue(const ExprGenResult& source, const Type& destination);
 
     VarInfo resolveVariable(const std::string& name);
 

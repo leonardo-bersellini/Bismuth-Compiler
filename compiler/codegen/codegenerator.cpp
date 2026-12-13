@@ -289,6 +289,9 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
  * Funzione che applica le conversioni implicite di tipo ai valori.
  * Questa funzione applica in automatico le conversioni fisiche di valore tramite api llvm,
  * ai values (llvm::Value*) di llvm.
+ * 
+ * Questa funzione non va utilizzata nel codice del codegenerator, è un utility richiamata
+ * solamente dalla funzione coerceValue, e sarebbe incompleta se utilizzata da sola.
  *
  * Nota: E' di estrema importanza che rispecchi le regole di tipo condivise in types.h, in quanto
  * questa funzione non legge le regole, ma le applica soltanto.
@@ -296,30 +299,32 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
 
 llvm::Value* CodeGenerator::castValue(llvm::Value *value, PrimitiveType from, PrimitiveType to)
 {
-    if (from == to) return value;
+    if(from == to) return value;
 
-    switch (from)
-    {
-    case PrimitiveType::Int:
+    if(from == PrimitiveType::Int && to == PrimitiveType::Double)
+        return Builder.CreateSIToFP(value, getLLVMType(Type(PrimitiveType::Double)), "sitofp");
 
-        if (to == PrimitiveType::Double)
-            return Builder.CreateSIToFP(value, getLLVMType(Type(PrimitiveType::Double)), "sitofp");
-
-        break;
-
-    case PrimitiveType::Double:
-        //non ancora utilizzato in types.h, non valido
-        if (to == PrimitiveType::Int)
-            return Builder.CreateFPToSI(value, getLLVMType(Type(PrimitiveType::Int)), "fptosi");
-
-        break;
-
-    default:
-        break;
-    }
+    //non ancora utilizzato in types.h, non valido
+    if(from == PrimitiveType::Double && to == PrimitiveType::Int)
+        return Builder.CreateFPToSI(value, getLLVMType(Type(PrimitiveType::Int)), "fptosi");
 
     // Cast non supportato
     return value;
+}
+
+/*
+ * Il verbo "Coerce" indica una conversione implicita eseguita dal compilatore.
+ * Questa funzione esegue le conversioni implicite sui valori llvm dove necessario.
+ * E' un wrapper della logica dei tipi e dei cast sui valori llvm, e richiama castValue.
+ * Va utilizzata ovunque ci sia un assegnazione di valore in una destinazione con tipo noto.
+ */
+llvm::Value* CodeGenerator::coerceValue(const ExprGenResult& source, const Type& destination)
+{
+    // array e struct non hanno conversioni implicite: il valore passa invariato
+    if(!source.type.isPrimitive() || !destination.isPrimitive())
+        return source.llvm_value;
+
+    return castValue(source.llvm_value, source.type.asPrimitive(), destination.asPrimitive());
 }
 
 /*
@@ -684,7 +689,7 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
         } else {
             // store del valore in inizializzazione
             auto val = generateExpr(st->initializer.get());
-            auto casted = castValue(val.llvm_value, val.type.asPrimitive(), st->type.asPrimitive());
+            auto casted = coerceValue(val, st->type);
             Builder.CreateStore(casted, alloc);
         }
     }
@@ -756,14 +761,13 @@ void CodeGenerator::generateReturnStmt(const ReturnStmt *st)
 {
     if(st->value) {
         //return con value
-
         llvm::Value* value = generateExpr(st->value.get()).llvm_value;
         Builder.CreateRet(value);
-
-    } else {
-        //return senza value
-        Builder.CreateRetVoid();
-    }
+        return;
+    } 
+        
+    //return senza value
+    Builder.CreateRetVoid();
 }
 
 void CodeGenerator::generateIfStmt(const IfStmt *st)
@@ -1230,7 +1234,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         } else {
             auto value = generateExpr(s->value.get());
             // conversione dal tipo del valore al tipo della variabile
-            auto casted = castValue(value.llvm_value, value.type.asPrimitive(), symbol.type.asPrimitive());
+            auto casted = coerceValue(value, symbol.type);
 
             Builder.CreateStore(casted, symbol.llvmValue);
 
@@ -1249,7 +1253,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         ExprGenResult currentValue{loadSymbol, symbol.type};
         ExprGenResult opResult = generateBinaryOp(s->op, currentValue, rhsValue);
 
-        auto casted = castValue(opResult.llvm_value, opResult.type.asPrimitive(), symbol.type.asPrimitive());
+        auto casted = coerceValue(opResult, opResult.type);
 
         Builder.CreateStore(casted, symbol.llvmValue);
 
@@ -1377,12 +1381,12 @@ ExprGenResult CodeGenerator::generateBinaryExpr(const BinaryExpr *s)
 // helper che racchiude la logica di generazione di un operatore binario
 ExprGenResult CodeGenerator::generateBinaryOp(TokenType op, ExprGenResult left, ExprGenResult right)
 {
-    PrimitiveType resultType = types::binaryResultType(op, left.type.asPrimitive(), right.type.asPrimitive());
-    PrimitiveType promoteType = types::promotionType(left.type.asPrimitive(), right.type.asPrimitive());
+    Type resultType = types::binaryResultType(op, left.type, right.type);
+    Type promoteType = types::promotionType(left.type, right.type);
 
     // conversione implicita
-    llvm::Value *L = castValue(left.llvm_value, left.type.asPrimitive(), promoteType);
-    llvm::Value *R = castValue(right.llvm_value, right.type.asPrimitive(), promoteType);
+    llvm::Value *L = coerceValue(left, promoteType);
+    llvm::Value *R = coerceValue(right, promoteType);
 
     auto createArithmeticOp = [&](auto intOp, auto floatOp) -> ExprGenResult {
         llvm::Value *value;

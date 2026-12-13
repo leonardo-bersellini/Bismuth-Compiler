@@ -3,7 +3,6 @@
 
 #include <string>
 #include <optional>
-#include <stdexcept>
 #include <variant>
 
 #include "tokens.h"
@@ -29,7 +28,6 @@ enum class PrimitiveType {
     Void,
     Error
 };
-
 
 struct ArrayType 
 {
@@ -71,14 +69,22 @@ struct Type {
 public:
     TypeCategory category;
 
+    Type() = default;
+    ~Type() = default;
+    Type(PrimitiveType p) : category(p) {}
+    Type(ArrayType a)     : category(a) {}
+    Type(StructType s)    : category(s) {}
+
     bool is(PrimitiveType p) const {
         return std::holds_alternative<PrimitiveType>(category) && std::get<PrimitiveType>(category) == p;
     }
 
+    bool isPrimitive() const {
+        return std::holds_alternative<PrimitiveType>(category);
+    }
     bool isArray() const {
         return std::holds_alternative<ArrayType>(category);
     }
-
     bool isStruct() const {
         return std::holds_alternative<StructType>(category);
     }
@@ -95,255 +101,51 @@ public:
         if (std::holds_alternative<PrimitiveType>(category)) return std::get<PrimitiveType>(category);
         return PrimitiveType::Error;
     }
+
+    bool operator==(const Type& other) const {
+        return std::visit(TypeVisitor
+        {
+            [&](const PrimitiveType& p) { 
+                if(!std::holds_alternative<PrimitiveType>(other.category)) 
+                    return false;
+                return p == std::get<PrimitiveType>(other.category); 
+            },
+            [&](const ArrayType& a) {
+                if(!std::holds_alternative<ArrayType>(other.category)) 
+                    return false;
+                return a == std::get<ArrayType>(other.category); 
+            },
+            [&](const StructType& s) { 
+                if(!std::holds_alternative<StructType>(other.category)) 
+                    return false;
+                return s == std::get<StructType>(other.category); 
+            }
+        }, category);
+    }
 };
 
+#include "types/include.h"
 
 namespace types
 {
-    inline bool isNumeric(PrimitiveType t);
-    inline bool isAssignmentCompatible(Type destination, Type source);
-    inline bool isEqualityComparable(PrimitiveType left, PrimitiveType right);
-    inline bool isRelationalComparable(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType arithmeticResultType(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType additionResultType(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType equalityResultType(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType relationalResultType(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType logicalResultType(PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType binaryResultType(TokenType _operator, PrimitiveType left, PrimitiveType right);
-    inline PrimitiveType unaryResultType(TokenType _operator, PrimitiveType left);
-    inline PrimitiveType promotionType(PrimitiveType first, PrimitiveType second);
+    //forward declaration
+    Type binaryResultType(const TokenType&, const Type&, const Type&); 
+    
+    inline bool isAssignmentCompatible(const Type& destination, const Type& source);
     inline std::string toString(const Type& type);
     inline PrimitiveType toPrimitiveType(const std::string& typeName);
-
-    // TODO aggiungere commenti alla sezione Type
 }
 
-/*
- * Ritorna true se il valore è considerato numerico
- */
-
-inline bool types::isNumeric(PrimitiveType t) {
-    return t == PrimitiveType::Int || t == PrimitiveType::Double;
-}
-
-/*
- * Questa funzione controlla se un'operazione di assegnazione è fattibile in base ai tipi degli
- * operandi.
- * I due parametri rappresentano il tipo della variabile a cui si assegna il valore (variableType) ed
- * il tipo del valore che si sta assegnando (assignType).
- * es: int x = 5.0; (variableType è int mentre assignType è double).
- */
-
-inline bool types::isAssignmentCompatible(Type destination, Type source)
+inline bool types::isAssignmentCompatible(const Type& destination, const Type& source)
 {
-    return std::visit(TypeVisitor{
-        [](const PrimitiveType& d, const PrimitiveType& s) -> bool {
-            if(d == PrimitiveType::Error || s == PrimitiveType::Error) return true; // errore già segnalato altrove, non duplicare
-            if(d == s) return true;
-            // promozione Int -> Double
-            if (d == PrimitiveType::Double && s == PrimitiveType::Int) return true;
-            return false;
-        },
-        [](const PrimitiveType& d, const ArrayType& s) -> bool {
-            return false;
-        },
-        [](const PrimitiveType& p, const StructType& s) -> bool {
-            return false;
-        },
-        [](const ArrayType& d, const PrimitiveType s) -> bool {
-            return false;
-        },
-        [](const ArrayType& d, const ArrayType& s) -> bool {
-            if(d.elementType == PrimitiveType::Error || s.elementType == PrimitiveType::Error) return false;
-            if(d.elementType != s.elementType) return false;
-            return d.size == s.size;
-        },
-        [](const ArrayType& a, const StructType& s) -> bool {
-            return false;
-        },
-        [](const StructType& s, const StructType& t) -> bool {
-            return s == t;
-        },
-        [](const StructType& s, const PrimitiveType& p) -> bool {
-            return false;
-        },
-        [](const StructType& s, const ArrayType& a) -> bool {
-            return false;
-        },
-    }, destination.category, source.category);
+    // evita di duplicare un errore già segnalato
+    if(destination.isError() || source.isError()) return true;
+
+    return !binaryResultType(TokenType::Equal, destination, source).isError();
 }
 
-/*
- * Questa funzione permette di stabilire se due tipi possono essere confrontati
- * tra loro.
- */
-
-inline bool types::isEqualityComparable(PrimitiveType left, PrimitiveType right)
+inline std::string types::toString(const Type& type) 
 {
-    if(left == right)
-        return true;
-
-    if (isNumeric(left) && isNumeric(right))
-        return true;
-
-    return false;
-}
-
-inline bool types::isRelationalComparable(PrimitiveType left, PrimitiveType right)
-{
-    if(left == right)
-        return true;
-
-    if(isNumeric(left) && isNumeric(right))
-        return true;
-
-    return false;
-}
-
-inline PrimitiveType types::arithmeticResultType(PrimitiveType left, PrimitiveType right)
-{
-    if (!isNumeric(left) || !isNumeric(right))
-        return PrimitiveType::Error;
-
-    return (left == PrimitiveType::Double || right == PrimitiveType::Double)
-               ? PrimitiveType::Double
-               : PrimitiveType::Int;
-}
-
-inline PrimitiveType types::additionResultType(PrimitiveType left, PrimitiveType right)
-{
-    // caso numerico
-    if (isNumeric(left) && isNumeric(right))
-    {
-        return (left == PrimitiveType::Double || right == PrimitiveType::Double)
-                   ? PrimitiveType::Double
-                   : PrimitiveType::Int;
-    }
-
-    // Caso testuale
-    if(left == PrimitiveType::Char && right == PrimitiveType::Char) 
-        return PrimitiveType::Char;
-
-    return PrimitiveType::Error;
-}
-
-inline PrimitiveType types::equalityResultType(PrimitiveType left, PrimitiveType right)
-{
-    return isEqualityComparable(left, right)
-        ? PrimitiveType::Bool
-        : PrimitiveType::Error;
-}
-
-inline PrimitiveType types::relationalResultType(PrimitiveType left, PrimitiveType right)
-{
-    return isRelationalComparable(left, right)
-        ? PrimitiveType::Bool
-        : PrimitiveType::Error;
-}
-
-inline PrimitiveType types::logicalResultType(PrimitiveType left, PrimitiveType right)
-{
-    return (left == PrimitiveType::Bool && right == PrimitiveType::Bool)
-           ? PrimitiveType::Bool
-           : PrimitiveType::Error;
-}
-
-inline PrimitiveType types::binaryResultType(TokenType _operator, PrimitiveType left, PrimitiveType right)
-{
-    if (left == PrimitiveType::Error || right == PrimitiveType::Error)
-        return PrimitiveType::Error;
-
-    /* Controllo dei tipi di ritorno */
-
-    switch(_operator)
-    {
-        // Uguaglianza / Disuguaglianza : operatori [ ==, != ]
-        case TokenType::EqualEqual:
-        case TokenType::NotEqual  :
-
-            return equalityResultType(left, right);
-
-        // Confronti Relazionali : operatori [ >, <, >=, <= ]
-        case TokenType::Less :
-        case TokenType::Greater :
-        case TokenType::LessEqual :
-        case TokenType::GreaterEqual :
-
-            return relationalResultType(left, right);
-
-        // Operatori Logici : operatori [ &&, || ]
-        case TokenType::LogicalAnd :
-        case TokenType::LogicalOr  :
-
-            return logicalResultType(left, right);
-
-        // Somma Aritmetica : operatore [ + ]
-        case TokenType::Plus :
-
-            return additionResultType(left, right);
-
-        // Minus, Star, Slash : operatori [ -, *, / ]
-        case TokenType::Minus :
-        case TokenType::Slash :
-        case TokenType::Star :
-
-            return arithmeticResultType(left, right);
-
-        case TokenType::Percent:
-        
-            if(left == PrimitiveType::Int && right == PrimitiveType::Int) 
-                return PrimitiveType::Int;
-            return PrimitiveType::Error;
-
-        default: return PrimitiveType::Error;
-            break;
-    }
-
-    return PrimitiveType::Error;
-}
-
-inline PrimitiveType types::unaryResultType(TokenType _operator, PrimitiveType left)
-{
-    if(left == PrimitiveType::Error)
-        return PrimitiveType::Error;
-
-    switch(_operator) {
-        // Operatori logici : operatori [!]
-        case TokenType::LogicalNot:
-            if (left == PrimitiveType::Bool) {
-                return PrimitiveType::Bool;
-            }
-            return PrimitiveType::Error;
-
-        // Operatori aritmetici : operatori [+, -]
-        case TokenType::Minus:
-        case TokenType::Plus:
-            if (isNumeric(left)) {
-                return left; // Il tipo rimane lo stesso (Int resta Int, Double resta Double)
-            }
-            return PrimitiveType::Error;
-
-        default:
-            return PrimitiveType::Error;
-    }
-}
-
-inline PrimitiveType types::promotionType(PrimitiveType first, PrimitiveType second)
-{
-    if (first == PrimitiveType::Error || second == PrimitiveType::Error)
-        return PrimitiveType::Error;
-
-    if (first == second)
-        return first;
-
-    // int + double = double
-    if (isNumeric(first) && isNumeric(second))
-        return PrimitiveType::Double;
-
-    return PrimitiveType::Error;
-}
-
-inline std::string types::toString(const Type& type) {
     return std::visit(TypeVisitor{
         [](const PrimitiveType& t) -> std::string {
             switch(t) {
@@ -351,8 +153,8 @@ inline std::string types::toString(const Type& type) {
                 case PrimitiveType::Double: return "double";
                 case PrimitiveType::Char:   return "char";
                 case PrimitiveType::Bool:   return "bool";
-                case PrimitiveType::Void:    return "void";
-                case PrimitiveType::Error:   return "error";
+                case PrimitiveType::Void:   return "void";
+                case PrimitiveType::Error:  return "error";
             }
             return "Unknown";
         },
@@ -367,7 +169,8 @@ inline std::string types::toString(const Type& type) {
     }, type.category);
 }
 
-inline PrimitiveType types::toPrimitiveType(const std::string& typeName) {
+inline PrimitiveType types::toPrimitiveType(const std::string& typeName) 
+{
     if (typeName == "int")    return PrimitiveType::Int;
     if (typeName == "double") return PrimitiveType::Double;
     if (typeName == "char")   return PrimitiveType::Char;
