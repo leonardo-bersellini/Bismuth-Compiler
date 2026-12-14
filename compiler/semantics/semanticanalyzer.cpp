@@ -37,14 +37,13 @@ void SemanticAnalyzer::analyzeProgram(const Program &program, ErrorLog &errorLog
         }
 
         if(!isValidAtTopLevel(*st.get())) {
-            this->errorLog->addError("invalid statement at top-level context. [invalidGlobalStmt]", st->position);
+            this->errorLog->addError("invalid statement at top-level context", st->position);
             valid = false;
         }
     }
 
     if(!main_found) {
-        this->errorLog->addError("could not find main entrance for program", program.statements.at(0)->position);
-        return;
+        this->errorLog->addWarning("could not find main entrance for program", TextPosition(0, 0));
     }
 
     if(!valid) return;
@@ -719,6 +718,10 @@ ExprAnalysisResult SemanticAnalyzer::analyzeAssignmentExpr(const AssignmentExpr*
     if(targetResult.isConst) {
         errorLog->addError("forbidden assignment of const variable '" + s->target_name + "'", s->position);
         return ExprAnalysisResult(Type(PrimitiveType::Error));
+    }
+
+    if(targetResult.type.isArray() && std::get<ArrayType>(targetResult.type.category).size > 50) {
+        errorLog->addWarning("large array copied by value", s->position);
     }
 
     return targetResult;
