@@ -52,7 +52,8 @@ inline const std::vector<UtilityFlag> utilityFlags = {
     { {"no-generation"}, "Execute the compiler process without generating any file as output", &CompilerOptions::noOutputFile},
     { {"Wh", "hide-warnings"}, "Hide all the warnings collected during execution", &CompilerOptions::hideWarnings},
     { {"no-ansi"}, "Disable ansi mode for console output", &CompilerOptions::disableAnsiMode },
-
+    { {"ignore-exceptions"}, "Ignore exceptions and continue the execution (not recommended)", &CompilerOptions::ignoreExcept },
+    
 };
 
 

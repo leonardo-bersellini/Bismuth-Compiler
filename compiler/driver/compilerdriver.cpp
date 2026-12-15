@@ -360,7 +360,7 @@ bool CompilerDriver::compilePipeline(const std::string &source, const CompilerOp
     } 
     catch(const bsm::exception& e) {
         raise_exception(e, "codegen internal error");
-        std::exit(-1);
+        if(!options.ignoreExcept) std::exit(-1);
     }
 
     // Flag aggiuntivi per output a console

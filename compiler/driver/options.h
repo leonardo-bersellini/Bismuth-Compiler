@@ -29,6 +29,7 @@ struct CompilerOptions
     bool noOutputFile = false;
     bool hideWarnings = false;
     bool disableAnsiMode = false;
+    bool ignoreExcept = false;
 };
 
 #endif // OPTIONS_H
