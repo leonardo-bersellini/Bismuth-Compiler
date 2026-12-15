@@ -19,6 +19,9 @@
 #include "utils/namespace/namespace.h"
 #include "utils/pretty_print/prettyprint.h"
 
+#include "utils/exceptions/bsmexcept.h"
+#include "utils/exceptions/format.h"
+
 #include "version.h" //generato da cmake
 
 namespace fs = std::filesystem;
@@ -348,12 +351,17 @@ bool CompilerDriver::compilePipeline(const std::string &source, const CompilerOp
         return false;
     }
 
-    // esecuzione finale, si raggiunge solo con i warning
+    // esecuzione finale, si raggiunge solo senza errori
     reportCompilationOutcome(errorLog, options);
 
-
-    // Generazione degli stmt di codice llvm ir
-    codegen.generate(*program.get());
+    // generazione degli stmt di codice llvm ir
+    try { 
+        codegen.generate(*program.get()); 
+    } 
+    catch(const bsm::exception& e) {
+        raise_exception(e, "codegen internal error");
+        std::exit(-1);
+    }
 
     // Flag aggiuntivi per output a console
 

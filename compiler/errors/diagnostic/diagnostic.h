@@ -8,6 +8,7 @@
 #include "sourcemanager/sourcemanager.h"
 
 #include "utils/ansi/ansi.h"
+#include "utils/exceptions/bsmexcept.h"
 
 /*
  * DIAGNOSTIC
@@ -55,7 +56,7 @@ void print_diagnostic(const LogEntry& e, SourceManager* sm)
     std::string spacer(4, ' ');
 
     std::optional<std::string> source_line = sm->getSourceCode(e.position.source_file, e.position.line);
-    if(!source_line) throw std::runtime_error("sourcemanager returned nullopt value");
+    if(!source_line) throw bsm::exception("sourcemanager returned nullopt value");
 
     // line |   sorce-code
     std::cout << spacer << e.position.line << " |" << spacer;

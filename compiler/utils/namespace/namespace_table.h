@@ -8,6 +8,8 @@
 #include <optional>
 #include <iostream>
 
+#include "utils/exceptions/bsmexcept.h"
+
 /*
  *  Namespaces Table
  * Questa tabella è utilizzata per mantenere le informazioni sui namespace analizzati,
@@ -63,7 +65,7 @@ public:
      * Dichiara un symbol dentro al namespace corrente.
      */
     void declareSymbol(const A &first, const B &second) {
-        if(!currentNamespace) throw std::runtime_error("invalid use of namespace table. currentNamespace => nulltpr");
+        if(!currentNamespace) throw bsm::exception("invalid use of namespace table. currentNamespace => nulltpr");
 
         currentNamespace->symbolTable.insert({first, second});
     }

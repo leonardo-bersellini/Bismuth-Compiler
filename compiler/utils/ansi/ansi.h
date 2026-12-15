@@ -51,7 +51,7 @@ namespace ansi
         
             inline constexpr std::string _reset   = "\033[0m";
             inline constexpr std::string _black   = "\033[30m";
-            inline constexpr std::string _red     = "\033[31m";
+            inline constexpr std::string _red     = "\033[91m";
             inline constexpr std::string _green   = "\033[32m";
             inline constexpr std::string _yellow  = "\033[93m";
             inline constexpr std::string _blue    = "\033[34m";

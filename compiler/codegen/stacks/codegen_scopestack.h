@@ -9,6 +9,8 @@
 #include "core/types.h"
 #include "utils/stack/scope_stack.h"
 
+#include "utils/exceptions/bsmexcept.h"
+
 /*
  * Questo header contiene una classe che funge da implementazione diretta della base
  * scope_stack. Questo è necessario per implementare un metodo che differisce dalla classe base.
@@ -41,7 +43,7 @@ public:
      */
     std::optional<VarInfo> lookupSymbol(const std::string& name) const override 
     {
-        throw std::runtime_error("this method should not be used");
+        throw bsm::exception("this method should not be used");
     }
 
     /*

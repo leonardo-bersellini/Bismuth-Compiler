@@ -1,13 +1,24 @@
 #include "driver/compilerdriver.h"
 
+#include "utils/exceptions/format.h"
+
 int main(int argc, char *argv[])
 {
-    /*
-     * Flags: tabelle dei flag nel file driver/flags.h
-     */
 
     CompilerDriver driver;
-    driver.run(argc, argv);
+
+    try 
+    {
+        driver.run(argc, argv);
+    } 
+    catch(const bsm::exception& e) 
+    { 
+        raise_exception(e); 
+    }
+    catch(const std::exception& e)
+    {
+        raise_exception(e);
+    }
 
     return 0;
 }

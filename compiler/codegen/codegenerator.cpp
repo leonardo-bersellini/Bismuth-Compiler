@@ -9,6 +9,8 @@
 #include "utils/ansi/ansi.h"
 namespace clr = ansi::color;
 
+#include "utils/exceptions/bsmexcept.h"
+
 /**
  * CODE GENERATION
  * Il codice viene generato utilizzando il framework llvm.
@@ -165,7 +167,7 @@ llvm::Type* CodeGenerator::getLLVMType(const Type &type)
             if(sTy) return sTy;
 
             const StructPrototype* proto = structTable().find(s._typename);
-            if(!proto) throw std::runtime_error("unknown struct type: " + s._typename);
+            if(!proto) throw bsm::exception("unknown struct type: " + s._typename);
 
             //creazione del tipo llvm::StructType senza corpo
             llvm::StructType* st = llvm::StructType::create(Context, s._typename);
@@ -240,7 +242,7 @@ llvm::Constant* CodeGenerator::getDefaultValue(const Type& type)
 llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
 {
     if(!literal->isConstantExpr()) {
-        throw std::runtime_error("codegen internal error: literal expr is not constant");
+        throw bsm::exception("literal expr is not constant");
     }
 
     auto generateConstLiteral = [this](const Expr* expr) 
@@ -258,7 +260,7 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
         else if(auto b = dynamic_cast<const BooleanExpr*>(expr)) {
             return llvm::ConstantInt::get(getLLVMType(Type(PrimitiveType::Bool)), b->value);
         }
-        else throw std::runtime_error("internal error: global variable invalid initializer");
+        else throw bsm::exception("internal error: global variable invalid initializer");
     };
     
     if(auto arr = dynamic_cast<const LiteralArrayExpr*>(literal)) 
@@ -272,7 +274,7 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
         for(const auto& elemExpr : arr->elements)
         {
             if(!elemExpr->isConstantExpr()) {
-                throw std::runtime_error("codegen internal error: non-constant element in literal array");
+                throw bsm::exception("codegen internal error: non-constant element in literal array");
             }
             
             constants.push_back(generateConstLiteral(elemExpr.get()));
@@ -353,7 +355,7 @@ VarInfo CodeGenerator::resolveVariable(const std::string& name)
     if(auto g = scopeStack.lookupGlobal(name))
         return VarInfo(g, getType(g->getValueType()), false);
 
-    throw std::runtime_error("codegen internal error: undeclared symbol '" + name + "'");
+    throw bsm::exception("codegen internal error: undeclared symbol '" + name + "'");
 }
 
 /*
@@ -373,7 +375,7 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
             llvm::GlobalVariable* global = Module->getGlobalVariable(mangled);
 
             if(!global) {
-                throw std::runtime_error("codegen internal error: qualified global variable not found: " + mangled);
+                throw bsm::exception("codegen internal error: qualified global variable not found: " + mangled);
             }
             
             return VarInfo(global, getType(global->getValueType()), false);
@@ -405,7 +407,7 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         return VarInfo(elemAddr, Type(at.elementType), false);
     }
 
-    throw std::runtime_error("codegen internal error: unsupported lvalue expression");
+    throw bsm::exception("codegen internal error: unsupported lvalue expression");
 }
 
 /*
@@ -1038,7 +1040,7 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
     }, expr.type.category);
 
     if(!handled) {
-        throw std::runtime_error("codegen internal error: unsupported type for print. type: " + types::toString(expr.type));
+        throw bsm::exception("codegen internal error: unsupported type for print. type: " + types::toString(expr.type));
     }
 
     return;
@@ -1109,7 +1111,7 @@ void CodeGenerator::generateInputStmt(const InputStmt* st)
     }, targetType.category);
 
     if(!handled) {
-        throw std::runtime_error("codegen internal error: unsupported type for get-input. type: " + types::toString(targetType));
+        throw bsm::exception("codegen internal error: unsupported type for get-input. type: " + types::toString(targetType));
     }
 
     return;
@@ -1155,7 +1157,7 @@ llvm::ConstantInt* CodeGenerator::generateConstantLabel(const Expr* label)
     }
 
     // non dovrebbe mai accadere, garantito dall'analisi semantica
-    throw std::runtime_error("internal error: non-constant case label reached codegen");
+    throw bsm::exception("codegen internal error: non-constant case label reached codegen");
 }
 
 
@@ -1342,7 +1344,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         }
         
         llvm::Function *callee = Module->getFunction(func_name);
-        if(!callee) throw std::runtime_error("internal compiler error: function not found in module: " + func_name);
+        if(!callee) throw bsm::exception("internal compiler error: function not found in module: " + func_name);
 
         std::vector<llvm::Value*> args;
         for(const std::unique_ptr<Expr> &arg : s->args) {
@@ -1425,7 +1427,7 @@ ExprGenResult CodeGenerator::generateBinaryOp(TokenType op, ExprGenResult left, 
     case TokenType::Percent:
         return createArithmeticOp(
             [&] { return Builder.CreateSRem(L, R, "sremtmp"); },
-            [&] { throw std::runtime_error("codegen internal error: invalid srem (%) float-point op"); 
+            [&] { throw bsm::exception("codegen internal error: invalid srem (%) float-point op"); 
                   return nullptr; });
 
     case TokenType::EqualEqual:
