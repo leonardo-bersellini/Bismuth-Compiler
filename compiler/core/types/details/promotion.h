@@ -5,6 +5,8 @@
 
 #include "table.h"
 
+#include <variant>
+
 namespace types::__details::tables
 {
     // PROMOTION TABLE  {type, type} -> promotion type
@@ -21,6 +23,14 @@ namespace types::__details::tables
         {
             [](const Type& t1, const Type& t2) -> bool { return t1.is(PrimitiveType::Double) && t2.is(PrimitiveType::Int);},
             [](const Type& t1, const Type& t2) -> Type { return PrimitiveType::Double; }
+        },
+        //char[n], char[>n] -> char[>n] (un array è compatibile con un array più piccolo)
+        {
+            [](const Type& t1, const Type& t2) -> bool { return t1.isArray() && t2.isArray(); },
+            [](const Type& t1, const Type& t2) -> Type { 
+                if(std::get<ArrayType>(t1.category).size > std::get<ArrayType>(t2.category).size) return t1;
+                else return t2;
+            }
         }
     };
 }

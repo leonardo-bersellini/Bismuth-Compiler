@@ -428,22 +428,28 @@ llvm::Value* CodeGenerator::getArrayBase(const VarInfo& arr)
 /*
  * Funzione di utility per array, permette di racchiudere la logica di copia degli elementi da 
  * un array ad un altro.
+ * Copia tutti gli elementi di source, dentro a destination, mantenendone l'ordine.
+ * Genera un operazione di llvm memcpy.
  */
 
-void CodeGenerator::copyArrayElements(llvm::Value* source, llvm::Value* destination, llvm::ArrayType* arrType, llvm::Type* elementType)
+void CodeGenerator::copyArrayElements(VarInfo source, VarInfo destination)
 {
-    for(unsigned i = 0; i < arrType->getNumElements(); ++i) {
-        std::vector<llvm::Value*> idx = {
-            llvm::ConstantInt::get(llvm::Type::getInt32Ty(Context), 0),
-            llvm::ConstantInt::get(llvm::Type::getInt32Ty(Context), i)
-        };
+    llvm::ArrayType* sourceTy = llvm::cast<llvm::ArrayType>(getLLVMType(source.type));
+    llvm::ArrayType* destTy = llvm::cast<llvm::ArrayType>(getLLVMType(destination.type));
 
-        llvm::Value* srcPtr = Builder.CreateGEP(arrType, source, idx, "src.elem");
-        llvm::Value* destPtr = Builder.CreateGEP(arrType, destination, idx, "dest.elem");
+    if(sourceTy->getNumElements() > destTy->getNumElements()) 
+        throw bsm::exception("source size is bigger than destination size in array assignment");
 
-        llvm::Value* elementVal = Builder.CreateLoad(elementType, srcPtr);
-        Builder.CreateStore(elementVal, destPtr);
-    }
+    const llvm::DataLayout& layout = Module->getDataLayout();
+    llvm::Align align = layout.getABITypeAlign(sourceTy);
+
+    Builder.CreateMemCpy(
+        getArrayBase(destination), 
+        align,
+        getArrayBase(source), 
+        align,
+        layout.getTypeAllocSize(sourceTy).getFixedValue()
+    );
 }
 
 /*
@@ -451,13 +457,11 @@ void CodeGenerator::copyArrayElements(llvm::Value* source, llvm::Value* destinat
  * internamente la copia degli elementi.
  */
 
-void CodeGenerator::generateArrayAssignment(const LiteralArrayExpr* arrLit, llvm::Value* destination)
+void CodeGenerator::generateArrayAssignment(const LiteralArrayExpr* arrLit, VarInfo destination)
 {
     auto srcVal = generateExpr(arrLit); // puntatore all'array temporaneo del literal
-    llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(Type(arrLit->type)));
-    llvm::Type* elementType = arrType->getElementType();
 
-    copyArrayElements(srcVal.llvm_value, destination, arrType, elementType);
+    copyArrayElements(VarInfo(srcVal.llvm_value, srcVal.type, false), destination);
 }
 
 /*
@@ -677,16 +681,13 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
     {
         if(st->type.isArray()) {
             if(auto arrLiteral = dynamic_cast<const LiteralArrayExpr*>(st->initializer.get())) {
-                generateArrayAssignment(arrLiteral, alloc);
+                generateArrayAssignment(arrLiteral, VarInfo(alloc, st->type, false));
             } else {
                 //inizializzazione arr1 = arr2
                 auto varExpr = dynamic_cast<const VariableExpr*>(st->initializer.get());
-                VarInfo varInfo = resolveVariable(varExpr->name);
+                VarInfo varInfo = generateLValueAddress(varExpr);
                 
-                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(varInfo.type));
-                llvm::Type* elementType = arrType->getElementType();
-
-                copyArrayElements(getArrayBase(varInfo), alloc, arrType, elementType);
+                copyArrayElements(varInfo, VarInfo(alloc, st->type, false));
             }
         } else {
             // store del valore in inizializzazione
@@ -1210,28 +1211,15 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
 
         if(symbol.type.isArray())
         {
-            llvm::Value* destination = getArrayBase(symbol);
-
             if(auto arrLit = dynamic_cast<const LiteralArrayExpr*>(s->value.get())) {
-                generateArrayAssignment(arrLit, destination);
+                generateArrayAssignment(arrLit, symbol);
             } else {
                 // assegnazione di un array ad un altro: arr1 = arr2;
                 auto varExpr = dynamic_cast<const VariableExpr*>(s->value.get());
-                
-                llvm::Value* source = nullptr;
-                if (!varExpr->qualifiers.empty()) {
-                    std::string mangled = namespaceTable->mangleQualifiedName(varExpr->qualifiers, varExpr->name);
-                    source = Module->getGlobalVariable(mangled);
-                } else {
-                    source = getArrayBase(resolveVariable(varExpr->name));
-                }
 
-                llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(symbol.type));
-                llvm::Type* elementType = arrType->getElementType();
-
-                copyArrayElements(source, destination, arrType, elementType);
+                copyArrayElements(generateLValueAddress(varExpr), symbol);
             }
-            return ExprGenResult{destination, symbol.type};
+            return ExprGenResult{getArrayBase(symbol), symbol.type};
 
         } else {
             auto value = generateExpr(s->value.get());
