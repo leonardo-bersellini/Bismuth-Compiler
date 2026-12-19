@@ -22,6 +22,146 @@ each written as `field_name:` followed by its value.
 ---
  
  ### Bismuth Versions
+ 
+ ---
+
+ **V 0.19.0** &ensp; <@leonardo-bersellini> &emsp; 19 . 12 . 2026
+
+ `commit:` Assignment of arrays with different dimensions *-o- (37f2521)* 
+ <br>
+ `scope:` Codegen, Types promotion
+ <br>
+ `features:` Allow assignment of smaller arrays into bigger arrays
+
+ ---
+
+ **V 0.18.4** &ensp; <@leonardo-bersellini> &emsp; 15 . 12 . 2026
+
+ `commit:` Ignore-exceptions option *-o- (2ed38df)* 
+ <br>
+ `scope:` CLi Options
+ <br>
+ `features:` Option that allow the compiler to ignore exceptions
+
+ ---
+
+ **V 0.18.3** &ensp; <@leonardo-bersellini> &emsp; 15 . 12 . 2026
+
+ `commit:` Handle runtime exceptions *-o- (b6c0263)* 
+ <br>
+ `scope:` All
+ <br>
+ `features:` Handle exceptions and introduces bsm-exceptions
+
+ ---
+
+ **V 0.18.2** &ensp; <@leonardo-bersellini> &emsp; 14 . 12 . 2026
+
+ `commit:` New warnings *-o- (00500a8)* 
+ <br>
+ `scope:` Semantics (errors)
+ <br>
+ `features:` Modify or add errors in the semantic analysis
+
+ ---
+
+ **V 0.18.1** &ensp; <@leonardo-bersellini> &emsp; 13 . 12 . 2026
+
+ `commit:` Types refactor *-o- (e869415)* 
+ <br>
+ `scope:` Types
+ <br>
+ `features:` Refactor of the types promotion structure
+
+ ---
+
+ **V 0.18.0** &ensp; <@leonardo-bersellini> &emsp; 10 . 12 . 2026
+
+ `commit:` Fix: array passed as parameters decay to pointers  *-o- (fc0f72b)* 
+ <br>
+ `scope:` Codegen
+ <br>
+ `features:` Array passed as function params becomes a pointer to the first element
+
+ ---
+
+ **V 0.17.5** &ensp; <@leonardo-bersellini> &emsp; 10 . 12 . 2026
+
+ `commit:` Refactor: codegen scopestack holds VarInfo *-o- (fc0f72b)* 
+ <br>
+ `scope:` Codegen
+ <br>
+ `features:` Refactor of the codegen scopestack 
+
+ ---
+
+ **V 0.17.4** &ensp; <@leonardo-bersellini> &emsp; 09 . 12 . 2026
+
+ `commit:` Semantic analysis fixes *-o- (6538532)* 
+ <br>
+ `scope:` Semantics
+ <br>
+ `features:` Different minor fixes
+
+ ---
+
+ **V 0.17.11** &ensp; <@leonardo-bersellini> &emsp; 08 . 12 . 2026
+
+ `commit:` Handle void declarations in parser *-o- (58562c1)* 
+ <br>
+ `scope:` Parser
+ <br>
+ `features:` Declaration of void variables logs the correct error
+
+ ---
+
+ **V 0.17.10** &ensp; <@leonardo-bersellini> &emsp; 08 . 12 . 2026
+
+ `commit:` Fix infinite loops in function parsing *-o- (d414445)* 
+ <br>
+ `scope:` Parser
+ <br>
+ `features:` Fix in a recovery algorithm producing a loop
+
+ ---
+
+ **V 0.17.9** &ensp; <@leonardo-bersellini> &emsp; 08 . 12 . 2026
+
+ `commit:` Fix name resolution of variables in codegen *-o- (d1414b4)* 
+ <br>
+ `scope:` Codegen
+ <br>
+ `features:` correctly resolve the name of a variable
+
+ ---
+
+ **V 0.17.8** &ensp; <@leonardo-bersellini> &emsp; 07 . 12 . 2026
+
+ `commit:` Some smart errors *-o- (402649f)* 
+ <br>
+ `scope:` Parser, Semantics
+ <br>
+ `features:` Add warnings that can be helpfull for the user
+
+ ---
+
+ **V 0.17.7** &ensp; <@leonardo-bersellini> &emsp; 07 . 12 . 2026
+
+ `commit:` Fix parser bugs *-o- (7aeba88)* 
+ <br>
+ `scope:` Parser
+ <br>
+ `features:` fixed different bugs in parsing logic
+
+ ---
+
+ **V 0.17.2** &ensp; <@leonardo-bersellini> &emsp; 06 . 12 . 2026
+
+ `commit:` Fix make_unique_stmt calls position in parser *-o- (0bdc306)* 
+ <br>
+ `scope:` Parser
+ <br>
+ `features:` Position of the logged errors more accurate
 
  ---
 
