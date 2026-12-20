@@ -1360,12 +1360,53 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
     return ExprGenResult{};
 }
 
+/*
+ * Genera un espressione binaria, genera l'operando di sinistra e poi quello di destra,
+ * a meno che l'operazione non sia di tipo short-circuit.
+ */
 ExprGenResult CodeGenerator::generateBinaryExpr(const BinaryExpr *s)
 {
+    if(s->op == TokenType::LogicalAnd || s->op == TokenType::LogicalOr)
+        return generateShortCircuit(s);
+
     auto left = generateExpr(s->left.get());
     auto right = generateExpr(s->right.get());
 
     return generateBinaryOp(s->op, left, right);
+}
+
+/*
+ * Genera un espressione binaria short-circuit, dove l'operando right è valutato in
+ * dipendenza dell'operando left. Per generare questa operazione si differenziano le esecuzioni
+ * degli operandi su blocchi differenti. La struttura utilizzata è un phi llvm.
+ */
+ExprGenResult CodeGenerator::generateShortCircuit(const BinaryExpr *s)
+{
+    bool isAnd = (s->op == TokenType::LogicalAnd);
+
+    auto left = generateExpr(s->left.get()); 
+    llvm::Function *fn = Builder.GetInsertBlock()->getParent();
+
+    llvm::BasicBlock *leftEnd = Builder.GetInsertBlock();
+    auto *rhsBB   = llvm::BasicBlock::Create(Context, "shortcircuit.rhs", fn);
+    auto *mergeBB = llvm::BasicBlock::Create(Context, "shortcircuit.end", fn);
+
+    // && : se L true valuto R, altrimenti no
+    // || : se L true evito il controllo di R
+    if (isAnd) Builder.CreateCondBr(left.llvm_value, rhsBB, mergeBB);
+    else       Builder.CreateCondBr(left.llvm_value, mergeBB, rhsBB);
+
+    Builder.SetInsertPoint(rhsBB);
+    auto right = generateExpr(s->right.get());
+    llvm::BasicBlock *rightEnd = Builder.GetInsertBlock();  // non rhsBB
+    Builder.CreateBr(mergeBB);
+
+    Builder.SetInsertPoint(mergeBB);
+    auto *phi = Builder.CreatePHI(Builder.getInt1Ty(), 2);
+    phi->addIncoming(Builder.getInt1(!isAnd), leftEnd);   // && -> false, || -> true
+    phi->addIncoming(right.llvm_value, rightEnd);
+
+    return ExprGenResult{phi, Type(PrimitiveType::Bool)};
 }
 
 // helper che racchiude la logica di generazione di un operatore binario
