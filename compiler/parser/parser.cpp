@@ -347,7 +347,7 @@ Type Parser::parseArrayType()
 
     expect(TokenType::RBracket, true);
 
-    if(auto d = dynamic_cast<const NumberExpr*>(size_expr.get())) 
+    auto parseNumberSizeExpr = [&](const NumberExpr* d)
     {
         if(!d->isInteger) {
             errorLog->addError("size identifier in array must be integer", peek().position);
@@ -355,21 +355,33 @@ Type Parser::parseArrayType()
             return Type(PrimitiveType::Error);
         }
 
-        if(d->value < 0.0) {
+        ArrayType arr(elementType, static_cast<std::size_t>(d->value));
+        return Type{arr};
+    };
+
+    if(auto d = dynamic_cast<const NumberExpr*>(size_expr.get())) 
+        return parseNumberSizeExpr(d);
+    
+    if(auto d = dynamic_cast<const UnaryExpr*>(size_expr.get())) 
+    {
+        if(d->op == TokenType::Minus) {
             errorLog->addError("size identifier cannot be negative", peek().position);
             return Type(PrimitiveType::Error);
         }
 
-        ArrayType arr(elementType, static_cast<std::size_t>(d->value));
-        return Type{arr};
-        
-    } else {
-        errorLog->addError("expected a numeric expression as array size identifier", peek().position);
-        recoveryHandler.synchronize({TokenType::Semicolon});
-        return Type(PrimitiveType::Error);
-    }
+        if(d->op == TokenType::Plus) 
+        {
+            if(auto n = dynamic_cast<const NumberExpr*>(d->operand.get()))
+                return parseNumberSizeExpr(n);
 
-    return Type(PrimitiveType::Error); //never reached
+            errorLog->addError("size identifier in array must be a number", peek().position);
+            return Type(PrimitiveType::Error);
+        }
+    }    
+
+    errorLog->addError("expected a numeric expression as array size identifier", peek().position);
+    recoveryHandler.synchronize({TokenType::Semicolon});
+    return Type(PrimitiveType::Error);
 }
 
 /*

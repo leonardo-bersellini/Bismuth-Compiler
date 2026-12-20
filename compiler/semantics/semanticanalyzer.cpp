@@ -203,14 +203,14 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
     }
 
     if(s->isConst && !s->initializer) {
-        errorLog->addWarning("declaration of const variable \'" + s->name + "\' without initialization", s->position);
+        errorLog->addWarning("declaration of const variable '" + s->name + "' without initialization", s->position);
     }
 
     if(s->type.isStruct()) 
     {
         std::string struct_typename = std::get<StructType>(s->type.category)._typename;
         if(!structTable().contains(struct_typename)) {
-            errorLog->addError("unknown type \'" + struct_typename, s->position);
+            errorLog->addError("unknown type '" + struct_typename + "'", s->position);
             return;
         }
     }
@@ -278,7 +278,7 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
     auto handleStructParameter = [&](const FunctionParam& p){
         std::string tyname = std::get<StructType>(p.type.category)._typename;
         if(!structTable().contains(tyname)) {
-            errorLog->addError("unknown type \'" + tyname + "\'", s->position);
+            errorLog->addError("unknown type '" + tyname + "'", s->position);
             return;
         }
     };
@@ -552,7 +552,7 @@ void SemanticAnalyzer::analyzeInput(const InputStmt* s)
         return;
     }
     if(r.type.isArray()) {
-        errorLog->addError("invalid call to \'get-input\' on a target of array nature", s->position);
+        errorLog->addError("invalid call to 'get-input' on a target of array nature", s->position);
         return;
     }
 
@@ -581,7 +581,7 @@ void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
     p.name = s->name;
 
     if(structTable().contains(s->name)) {
-        errorLog->addError("redefinition of struct prototype \'" + s->name + "\'", s->position);
+        errorLog->addError("redefinition of struct prototype '" + s->name + "'", s->position);
         return;
     }
 
@@ -843,7 +843,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
                 auto res = analyzeExpr(s->args.at(i).get());
 
                 if(!types::isAssignmentCompatible(f.paramTypes.at(i), res.type)) {
-                    errorLog->addError("incopatible parameter type in function call to " + s->name, s->position);
+                    errorLog->addError("incompatible parameter type in function call to " + s->name, s->position);
                     return ExprAnalysisResult(Type(PrimitiveType::Error));
                 }
             }
@@ -851,7 +851,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
             return ExprAnalysisResult{f.returnType};
         },
         [&](const VariableSymbol& v) {
-            errorLog->addError("'" + s->name + "' is not a function, cannot be called", s->position);
+            errorLog->addError("'" + s->name + "' is not a function, it cannot be called", s->position);
             return ExprAnalysisResult(Type(PrimitiveType::Error));
         },
     }, symbol->category);
