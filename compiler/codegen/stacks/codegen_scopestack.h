@@ -26,6 +26,9 @@ struct VarInfo
     VarInfo(llvm::Value* v, Type t, bool ptr)
         : llvmValue(v), type(t), isPtr(ptr) {}
 
+    VarInfo(llvm::GlobalVariable* g, Type t)
+        : llvmValue(g), type(t), isPtr(false) {}
+
     llvm::Value* llvmValue;
     Type type;
     bool isPtr;
@@ -67,20 +70,21 @@ public:
      * Metodo che permette la dichiarazione di una variabile globale llvm, salvata
      * nella mappa interna dedicata alle globals
      */
-    void declareGlobal(const std::string& name, llvm::GlobalVariable* g) {
-        globals.insert({name, g});
+    void declareGlobal(const std::string& name, llvm::GlobalVariable* g, const Type t) {
+        globals.insert({name, VarInfo(g, t)});
     }
 
     /*
      * Lookup specifico per la mappa delle variabili globali.
      */
-    llvm::GlobalVariable* lookupGlobal(const std::string& name) const {
+    std::optional<VarInfo> lookupGlobal(const std::string& name) const {
         auto it = globals.find(name);
-        return it != globals.end() ? it->second : nullptr;
+        if(it != globals.end()) return it->second;
+        return std::nullopt;
     }
 
 private:
-    std::unordered_map<std::string, llvm::GlobalVariable*> globals;
+    std::unordered_map<std::string, VarInfo> globals;
 
 };
 

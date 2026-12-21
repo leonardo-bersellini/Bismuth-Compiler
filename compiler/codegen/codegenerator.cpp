@@ -348,12 +348,12 @@ VarInfo CodeGenerator::resolveVariable(const std::string& name)
     for(const std::string& candidate : namespaceTable->mangledCandidates(name))
     {
         if(auto g = scopeStack.lookupGlobal(candidate)) 
-            return VarInfo(g, getType(g->getValueType()), false);
+            return *g;
     }
 
     // 3. Variabili globali
     if(auto g = scopeStack.lookupGlobal(name))
-        return VarInfo(g, getType(g->getValueType()), false);
+        return *g;
 
     throw bsm::exception("codegen internal error: undeclared symbol '" + name + "'");
 }
@@ -668,7 +668,7 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
             constant, 
             st_name
         );
-        scopeStack.declareGlobal(st_name, var);
+        scopeStack.declareGlobal(st_name, var, st->type);
 
         return;
     }
