@@ -23,15 +23,14 @@ struct VarInfo
 {
     VarInfo() = default;
     
-    VarInfo(llvm::Value* v, Type t, bool ptr)
-        : llvmValue(v), type(t), isPtr(ptr) {}
+    VarInfo(llvm::Value* v, Type t)
+        : llvmValue(v), type(t) {}
 
     VarInfo(llvm::GlobalVariable* g, Type t)
-        : llvmValue(g), type(t), isPtr(false) {}
+        : llvmValue(g), type(t) {}
 
     llvm::Value* llvmValue;
     Type type;
-    bool isPtr;
 };
 
 class AllocaScopeStack : public scope_stack<std::string, VarInfo>

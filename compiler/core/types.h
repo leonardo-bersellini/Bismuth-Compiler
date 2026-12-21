@@ -29,6 +29,14 @@ enum class PrimitiveType {
     Error
 };
 
+struct PointerType
+{
+    PointerType() : pointingType(PrimitiveType::Error) {}
+    PointerType(const PrimitiveType t) : pointingType(t) {}
+
+    PrimitiveType pointingType;
+};
+
 struct ArrayType 
 {
     ArrayType() : elementType(PrimitiveType::Void), size(0) {}
@@ -63,7 +71,7 @@ struct StructType
  */
 
 // variante: possibili tipi assunti da Type
-using TypeCategory = std::variant<PrimitiveType, ArrayType, StructType>;
+using TypeCategory = std::variant<PrimitiveType, PointerType, ArrayType, StructType>;
 
 struct Type {
 public:
@@ -72,6 +80,7 @@ public:
     Type() = default;
     ~Type() = default;
     Type(PrimitiveType p) : category(p) {}
+    Type(PointerType p)   : category(p) {}
     Type(ArrayType a)     : category(a) {}
     Type(StructType s)    : category(s) {}
 
@@ -81,6 +90,9 @@ public:
 
     bool isPrimitive() const {
         return std::holds_alternative<PrimitiveType>(category);
+    }
+    bool isPointer() const {
+        return std::holds_alternative<PointerType>(category);
     }
     bool isArray() const {
         return std::holds_alternative<ArrayType>(category);
@@ -92,6 +104,7 @@ public:
     bool isError() const {
         return std::visit(TypeVisitor{
             [](const PrimitiveType& p) { return p == PrimitiveType::Error; },
+            [](const PointerType& p) { return p.pointingType == PrimitiveType::Error; },
             [](const ArrayType& a) { return a.elementType == PrimitiveType::Error; },
             [](const StructType& s) { return false; }
         }, category);
@@ -109,6 +122,11 @@ public:
                 if(!std::holds_alternative<PrimitiveType>(other.category)) 
                     return false;
                 return p == std::get<PrimitiveType>(other.category); 
+            },
+            [&](const PointerType& p) {
+                if(!std::holds_alternative<PointerType>(other.category)) 
+                    return false;
+                return p.pointingType == std::get<PointerType>(other.category).pointingType;
             },
             [&](const ArrayType& a) {
                 if(!std::holds_alternative<ArrayType>(other.category)) 
@@ -157,6 +175,9 @@ inline std::string types::toString(const Type& type)
                 case PrimitiveType::Error:  return "error";
             }
             return "Unknown";
+        },
+        [](const PointerType& p) -> std::string {
+            return types::toString(p.pointingType) + "*";
         },
         [](const ArrayType& a) -> std::string {
             std::string base_type = toString(Type{a.elementType});
