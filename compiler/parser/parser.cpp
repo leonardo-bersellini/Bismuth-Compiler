@@ -135,6 +135,8 @@ std::unique_ptr<Stmt> Parser::parseStatement()
 
         int peek_size = 2;
 
+        if(peek(1).type == TokenType::Star) peek_size++;
+
         if(peek(1).type == TokenType::LBracket) {
             //si aggiungono un numberIdentifier + RBracket, e il function-identifier
             peek_size += 3;
@@ -308,19 +310,24 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
 
 Type Parser::parseDeclarationType()
 {
-    if(check(TokenType::TypeKeyword)) 
+    auto parsePointerType = [&]() -> Type 
+    {
+        Type ptr = PointerType(types::toPrimitiveType(advance().lexeme));
+        advance(); // consuma *
+        return ptr;
+    };
+
+    if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword)) 
     {
         // array o tipo primitivo
 
         if(peek(1).type == TokenType::LBracket) 
             return parseArrayType();
 
-        return Type{types::toPrimitiveType(advance().lexeme)};
-    }
+        if(peek(1).type == TokenType::Star)
+            return parsePointerType();
 
-    if(check(TokenType::VoidKeyword)) {
-        advance();
-        return Type{PrimitiveType::Void};
+        return Type{types::toPrimitiveType(advance().lexeme)};
     }
 
     if(check(TokenType::Identifier))
@@ -344,6 +351,11 @@ Type Parser::parseArrayType()
     expect(TokenType::LBracket, true);
 
     auto size_expr = parseExpr();
+
+    if(peek(1).type == TokenType::Star) {
+        errorLog->addError("could not declare a pointer to an array", peek(1).position);
+        return Type(PrimitiveType::Error);
+    }
 
     expect(TokenType::RBracket, true);
 

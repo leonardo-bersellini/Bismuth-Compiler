@@ -206,6 +206,15 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         errorLog->addWarning("declaration of const variable '" + s->name + "' without initialization", s->position);
     }
 
+    if(s->type.isPointer() && s->type.getAs<PointerType>().pointingType == PrimitiveType::Void) {
+        errorLog->addError("could not declare a pointer of type void", s->position);
+        return;
+    }
+    if(s->type.isArray() && s->type.getAs<ArrayType>().elementType == PrimitiveType::Void) {
+        errorLog->addError("could not declare an array of type void", s->position);
+        return;
+    }
+
     if(s->type.isStruct()) 
     {
         std::string struct_typename = std::get<StructType>(s->type.category)._typename;

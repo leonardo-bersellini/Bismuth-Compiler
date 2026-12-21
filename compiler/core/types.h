@@ -115,6 +115,12 @@ public:
         return PrimitiveType::Error;
     }
 
+    // da utilizzare insieme ai controlli booleani di tipo (può lanciare eccezioni)
+    template<typename S>
+    S getAs() const {
+        return std::get<S>(this->category);
+    }
+
     bool operator==(const Type& other) const {
         return std::visit(TypeVisitor
         {
