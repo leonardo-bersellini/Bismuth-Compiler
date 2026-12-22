@@ -526,15 +526,23 @@ void SemanticAnalyzer::analyzePrint(const PrintStmt* s)
 {
     ExprAnalysisResult result = analyzeExpr(s->content.get());
 
-    if(result.type.isError() || result.type.asPrimitive() == PrimitiveType::Void) {
+    auto allowedPrintType = [](const Type& t) -> bool
+    {
+        if(t.isPrimitive() && !(t.asPrimitive() == PrimitiveType::Void))
+            return true;
+        
+        if(t.isArray() && t.getAs<ArrayType>().elementType == PrimitiveType::Char)
+            return true;
+
+        return false;
+    };
+
+    if(!allowedPrintType(result.type)) {
         errorLog->addError("invalid parameter type in print() call (" + types::toString(result.type) + ")", s->position);
         return;
     }
 
-    if(result.type.isArray() && std::get<ArrayType>(result.type.category).elementType != PrimitiveType::Char) {
-        errorLog->addError("invalid call to print() function using an array value as parameter.", s->position);
-        return;
-    }
+    return;
 }
 
 /*
@@ -545,23 +553,31 @@ void SemanticAnalyzer::analyzePrint(const PrintStmt* s)
 void SemanticAnalyzer::analyzeInput(const InputStmt* s)
 {
     //controllo di target valido
-    if(!(dynamic_cast<const VariableExpr*>(s->target.get()) || dynamic_cast<const ArrayAccessExpr*>(s->target.get()))) {
-        errorLog->addError("could not read and save a value inside an expression that is not a variable", s->position);
+    if(!s->target->isLValue()) {
+        errorLog->addError("could not read and save a value inside an expression that is not an lvalue", s->position);
         return;
     }
 
     ExprAnalysisResult r = analyzeExpr(s->target.get());
 
-    if(r.type.isError()) {
-        errorLog->addError("could not read and save a value on a variable of type <error>", s->position);
-        return;
-    }
     if(r.isConst) {
         errorLog->addError("could not overwrite a constant value with console input", s->position);
         return;
     }
-    if(r.type.isArray()) {
-        errorLog->addError("invalid call to 'get-input' on a target of array nature", s->position);
+
+    auto allowedInputType = [](const Type& t) -> bool
+    {
+        if(t.isPrimitive() && t.asPrimitive() != PrimitiveType::Void)
+            return true;
+
+        if(t.isArray() && t.getAs<ArrayType>().elementType == PrimitiveType::Char)
+            return true;
+
+        return false;
+    };
+
+    if(!allowedInputType(r.type)) {
+        errorLog->addError("invalid call or 'get-input' on a variable of type " + types::toString(r.type), s->position);
         return;
     }
 
