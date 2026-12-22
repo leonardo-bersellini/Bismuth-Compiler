@@ -16,6 +16,7 @@ inline const std::unordered_map<std::string, TokenType> operatorsTable = {
     {"*", TokenType::Star},       {"*=", TokenType::StarEqual},
     {"/", TokenType::Slash},      {"/=", TokenType::SlashEqual},
     {"%", TokenType::Percent},
+    {"&", TokenType::Ampersand},
     {"=", TokenType::Equal},      {"==", TokenType::EqualEqual},
     {"!", TokenType::LogicalNot}, {"!=", TokenType::NotEqual},
     {"&&", TokenType::LogicalAnd},

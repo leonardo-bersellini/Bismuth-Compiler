@@ -1177,7 +1177,6 @@ std::unique_ptr<Expr> Parser::parseTerm()
 
 std::unique_ptr<Expr> Parser::parseFactor()
 {
-    //controllo in base al tipo di token che si deve gestire
 
     // Numeri letterali
     if(check(TokenType::IntegerLiteral) || check(TokenType::DoubleLiteral))
@@ -1242,7 +1241,8 @@ std::unique_ptr<Expr> Parser::parseFactor()
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
-    else if(check(TokenType::Minus) || check(TokenType::Plus) || check(TokenType::LogicalNot))
+    else if(check(TokenType::Minus) || check(TokenType::Plus) 
+            || check(TokenType::LogicalNot) || check(TokenType::Ampersand))
     {
         return parseUnaryOpExpr();
     }

@@ -132,4 +132,15 @@ namespace types::__details
         return t;
     }
 
+    Type unary::address_result_type(Type t)
+    {
+        if(t.isPrimitive())
+            return PointerType(t.asPrimitive());
+
+        if(t.isArray())
+            return PointerType(t.getAs<ArrayType>().elementType);
+
+        return PrimitiveType::Error;
+    }
+
 } // namespace details

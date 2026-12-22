@@ -884,6 +884,14 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
 
 ExprAnalysisResult SemanticAnalyzer::analyzeUnaryExpr(const UnaryExpr* s)
 {
+    // operator &
+    if(s->op == TokenType::Ampersand) {
+        if(!s->operand->isLValue()) {
+            errorLog->addError("could not deduce address of temporary value. operand must be lvalue.", s->position);
+            return ExprAnalysisResult{PrimitiveType::Error};
+        }
+    }
+
     //recursive call
     ExprAnalysisResult operandResult = analyzeExpr(s->operand.get());
 

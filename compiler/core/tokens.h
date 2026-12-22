@@ -59,6 +59,7 @@ enum class TokenType {
     Star,
     Slash,
     Percent,
+    Ampersand,
 
     PlusEqual,
     MinusEqual,

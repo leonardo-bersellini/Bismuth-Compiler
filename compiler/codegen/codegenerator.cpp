@@ -1525,6 +1525,18 @@ ExprGenResult CodeGenerator::generateBinaryOp(TokenType op, ExprGenResult left, 
 
 ExprGenResult CodeGenerator::generateUnaryExpr(const UnaryExpr *expr)
 {
+    if(expr->op == TokenType::Ampersand) 
+    {
+        VarInfo operand = generateLValueAddress(expr->operand.get());
+
+        if(!(operand.type.isPrimitive() || operand.type.isArray())) 
+            throw bsm::exception("could not handle operator& on a type which is not array or primitive");
+            
+        Type ptrTy = operand.type.isPrimitive() ? PointerType(operand.type.asPrimitive())
+                                                : PointerType(operand.type.getAs<ArrayType>().elementType);
+        return ExprGenResult{operand.llvmValue, ptrTy};
+    }
+
     //recursive call
     auto operand = generateExpr(expr->operand.get());
 

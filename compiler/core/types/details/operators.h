@@ -24,6 +24,7 @@ namespace types::__details::unary
 {
     Type logical_result_type(Type t);
     Type sign_result_type(Type t);
+    Type address_result_type(Type t);
 }
 
 namespace types::__details::tables
@@ -60,6 +61,8 @@ namespace types::__details::tables
         // [ +, - ]
         { TokenType::Plus,  unary::sign_result_type},
         { TokenType::Minus, unary::sign_result_type},
+        // [ & ]
+        { TokenType::Ampersand, unary::address_result_type},
     };
 }
 
