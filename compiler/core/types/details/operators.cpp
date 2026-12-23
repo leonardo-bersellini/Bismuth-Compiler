@@ -46,7 +46,10 @@ namespace types::__details
 
                 return PrimitiveType::Error;
             },
-            [&](const PointerType& p) -> Type {
+            [](const PointerType& p) -> Type {
+                return PrimitiveType::Error;
+            },
+            [](const NullType& n) -> Type {
                 return PrimitiveType::Error;
             },
             [&](const ArrayType& a) -> Type {
@@ -73,7 +76,10 @@ namespace types::__details
                 ? PrimitiveType::Double
                 : PrimitiveType::Int;
             },
-            [&](const PointerType& p) {
+            [](const PointerType& p) {
+                return PrimitiveType::Error;
+            },
+            [](const NullType& n) {
                 return PrimitiveType::Error;
             },
             [&](const ArrayType& a) {

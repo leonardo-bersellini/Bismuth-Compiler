@@ -138,6 +138,12 @@ public:
     bool isConstantExpr() const override { return false; }
 };
 
+class NullptrLiteralExpr : public Expr {
+public:
+    bool isLValue() const override { return false; }
+    bool isConstantExpr() const override { return true; }
+};
+
 class ErrorExpr : public Expr {
 public:
     //void, expression placeholder

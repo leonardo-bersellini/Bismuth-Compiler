@@ -31,6 +31,11 @@ namespace types::__details::tables
                 if(std::get<ArrayType>(t1.category).size > std::get<ArrayType>(t2.category).size) return t1;
                 else return t2;
             }
+        },
+        // ptr, nullptr -> ptr
+        {
+            [](const Type& t1, const Type& t2) -> bool { return t1.isPointer() && t2.isNullptr(); },
+            [](const Type& t1, const Type& t2) -> Type { return t1; }
         }
     };
 }

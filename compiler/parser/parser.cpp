@@ -1208,6 +1208,13 @@ std::unique_ptr<Expr> Parser::parseFactor()
         return parseArrayLiteralExpr();
     } 
 
+    // Nullptr literal
+    else if(check(TokenType::NullptrKeyword))
+    {
+        advance();
+        return make_unique_expr<NullptrLiteralExpr>();
+    }
+
     // Expr che può essere qualified
     else if(check(TokenType::Identifier)) 
     {

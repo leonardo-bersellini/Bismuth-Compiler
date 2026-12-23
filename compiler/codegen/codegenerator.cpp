@@ -156,6 +156,9 @@ llvm::Type* CodeGenerator::getLLVMType(const Type &type)
         [this](const PointerType& p) -> llvm::Type* {
             return llvm::PointerType::getUnqual(Context);
         },
+        [this](const NullType& n) -> llvm::Type* {
+            return llvm::PointerType::getUnqual(Context);
+        },
         [this](const ArrayType& a) -> llvm::Type* {
             return llvm::ArrayType::get(getLLVMType(Type(a.elementType)), a.size);
         },
@@ -1042,7 +1045,10 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
             }
             return false;
         },
-        [&] (const PointerType& p) -> bool {
+        [] (const PointerType& p) -> bool {
+            return false;
+        },
+        [] (const NullType& p) -> bool {
             return false;
         },
         [&](const ArrayType& a) -> bool {
@@ -1116,7 +1122,10 @@ void CodeGenerator::generateInputStmt(const InputStmt* st)
             }
             return false;
         },
-        [&](const PointerType& p) -> bool {
+        [](const PointerType& p) -> bool {
+            return false;
+        },
+        [] (const NullType& p) -> bool {
             return false;
         },
         [&](const ArrayType& a) -> bool {
@@ -1332,6 +1341,12 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         }
 
         return ExprGenResult{array, Type{s->type}};
+    }
+
+    else if(auto s = dynamic_cast<const NullptrLiteralExpr*>(expr))
+    {
+        llvm::Value* val = llvm::ConstantPointerNull::get(llvm::PointerType::getUnqual(Context));
+        return ExprGenResult{val, Type(NullType{})};
     }
 
     // Function Call Expression

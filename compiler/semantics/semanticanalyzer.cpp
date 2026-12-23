@@ -699,6 +699,12 @@ ExprAnalysisResult SemanticAnalyzer::analyzeExpr(const Expr *expr)
         return analyzeLiteralArrayExpr(s);
     }
 
+    // Nullptr literal Expression
+    else if(auto s = dynamic_cast<const NullptrLiteralExpr*>(expr))
+    {
+        return ExprAnalysisResult{Type(NullType()), true};
+    }
+
     // Function Call Expression
     else if(auto s = dynamic_cast<const CallExpr*>(expr))
     {   

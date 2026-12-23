@@ -37,6 +37,9 @@ struct PointerType
     PrimitiveType pointingType;
 };
 
+// assegnabile a qualsiasi pointertype e a null'altro.
+struct NullType {};
+
 struct ArrayType 
 {
     ArrayType() : elementType(PrimitiveType::Void), size(0) {}
@@ -71,7 +74,7 @@ struct StructType
  */
 
 // variante: possibili tipi assunti da Type
-using TypeCategory = std::variant<PrimitiveType, PointerType, ArrayType, StructType>;
+using TypeCategory = std::variant<PrimitiveType, PointerType, NullType, ArrayType, StructType>;
 
 struct Type {
 public:
@@ -80,6 +83,7 @@ public:
     Type() = default;
     ~Type() = default;
     Type(PrimitiveType p) : category(p) {}
+    Type(NullType n)      : category(n) {}
     Type(PointerType p)   : category(p) {}
     Type(ArrayType a)     : category(a) {}
     Type(StructType s)    : category(s) {}
@@ -94,6 +98,9 @@ public:
     bool isPointer() const {
         return std::holds_alternative<PointerType>(category);
     }
+    bool isNullptr() const {
+        return std::holds_alternative<NullType>(category);
+    }
     bool isArray() const {
         return std::holds_alternative<ArrayType>(category);
     }
@@ -105,6 +112,7 @@ public:
         return std::visit(TypeVisitor{
             [](const PrimitiveType& p) { return p == PrimitiveType::Error; },
             [](const PointerType& p) { return p.pointingType == PrimitiveType::Error; },
+            [](const NullType& n) { return false; },
             [](const ArrayType& a) { return a.elementType == PrimitiveType::Error; },
             [](const StructType& s) { return false; }
         }, category);
@@ -133,6 +141,9 @@ public:
                 if(!std::holds_alternative<PointerType>(other.category)) 
                     return false;
                 return p.pointingType == std::get<PointerType>(other.category).pointingType;
+            },
+            [&](const NullType& n) {
+                return other.isNullptr();
             },
             [&](const ArrayType& a) {
                 if(!std::holds_alternative<ArrayType>(other.category)) 
@@ -184,6 +195,9 @@ inline std::string types::toString(const Type& type)
         },
         [](const PointerType& p) -> std::string {
             return types::toString(p.pointingType) + "*";
+        },
+        [](const NullType& n) -> std::string {
+            return "nullptr";
         },
         [](const ArrayType& a) -> std::string {
             std::string base_type = toString(Type{a.elementType});

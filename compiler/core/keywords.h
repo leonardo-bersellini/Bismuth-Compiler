@@ -30,6 +30,7 @@ inline const std::unordered_map<std::string, TokenType> keywords = {
     {"print", TokenType::PrintKeyword},
     {"read", TokenType::InputKeyword},
     {"struct", TokenType::StructKeyword},
+    {"nullptr", TokenType::NullptrKeyword},
 };
 
 #endif // KEYWORDS_H
