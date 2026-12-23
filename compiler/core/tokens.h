@@ -43,7 +43,7 @@ enum class TokenType {
     VoidKeyword,
     ConstKeyword,
     NamespaceKeyword,
-    PrintKeyword,
+    OutputKeyword,
     InputKeyword,
     StructKeyword,
     NullptrKeyword,
@@ -74,6 +74,9 @@ enum class TokenType {
     LessEqual,
     Greater,
     GreaterEqual,
+
+    LessLess,       // <<
+    GreaterGreater, // >>
 
     LogicalAnd,
     LogicalOr,
@@ -132,7 +135,7 @@ namespace
         {TokenType::DefaultKeyword, "default"},
         {TokenType::BreakKeyword, "break"},
         {TokenType::ContinueKeyword, "continue"},
-        {TokenType::PrintKeyword, "print()"},
+        {TokenType::OutputKeyword, "write"},
         {TokenType::InputKeyword, "read"},
         {TokenType::Plus, "+"},
         {TokenType::Minus, "-"},
@@ -150,6 +153,8 @@ namespace
         {TokenType::LessEqual,"<="},
         {TokenType::Greater,">"},
         {TokenType::GreaterEqual,">="},
+        {TokenType::LessLess, "<<"},
+        {TokenType::GreaterGreater, ">>"},
         {TokenType::LogicalAnd,"&&"},
         {TokenType::LogicalOr,"||"},
         {TokenType::LogicalNot,"!"},

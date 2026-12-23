@@ -51,7 +51,7 @@ private:
     void analyzeWhile(const WhileStmt* s);
     void analyzeSwitch(const SwitchStmt* s);
     void analyzeNamespace(const NamespaceStmt* s);
-    void analyzePrint(const PrintStmt* s);
+    void analyzeOutput(const OutputStmt* s);
     void analyzeInput(const InputStmt* s);
     void analyzeStruct(const StructStmt* s);
 

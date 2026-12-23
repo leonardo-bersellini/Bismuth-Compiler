@@ -217,9 +217,9 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         return make_unique_stmt<ContinueStmt>();
 
     } 
-    else if(check(TokenType::PrintKeyword)) 
+    else if(check(TokenType::OutputKeyword)) 
     {
-        return parsePrintStmt();
+        return parseOutputStmt();
     } 
     else if(check(TokenType::InputKeyword))
     {
@@ -865,29 +865,29 @@ std::unique_ptr<Stmt> Parser::parseNamespaceStmt()
 /*
  * Questa funzione si occupa del parsing degli stmt di call della funzione
  * built-in di print.
+ * Permette la concatenazione di più espressioni tramite operator<<. 
+ * Accetta anche assenza di espressioni da stampare (a livello semantico).
  */
 
-std::unique_ptr<Stmt> Parser::parsePrintStmt()
+std::unique_ptr<Stmt> Parser::parseOutputStmt()
 {
-    auto print = make_unique_stmt<PrintStmt>();
-    advance(); //consuma print
+    auto out = make_unique_stmt<OutputStmt>();
+    advance(); //consuma keyword
 
-    expect(TokenType::LParen, true);
-    auto expr = parseExpr();
-    expect(TokenType::RParen, true);
-
+    while(check(TokenType::LessLess)) 
+    {
+        advance();
+        out->contents.push_back(std::move(parseExpr()));
+    }
     expect(TokenType::Semicolon, true);
 
-    print->content = std::move(expr);
-
-    return print;
+    return out;
 }
 
 /*
  * Questa funzione si occupa del parsing degli stmt di tipo "get-input".
  * Ovvero le chiamate built-in alle funzioni runtime di read della console.
- * Struttura: input-keyword <expr>, dove l'espressione è una variabile dove salvare il
- * valore letto in input.
+ * Funziona allo stesso modo dello stmt di output, con concatenazione tramite >>.
  */
 
 std::unique_ptr<Stmt> Parser::parseInputStmt()
@@ -895,10 +895,12 @@ std::unique_ptr<Stmt> Parser::parseInputStmt()
     auto read = make_unique_stmt<InputStmt>();
     advance(); //consuma keyword
 
-    std::unique_ptr<Expr> expr = parseExpr();
+    while(check(TokenType::GreaterGreater)) 
+    {
+        advance();
+        read->targets.push_back(std::move(parseExpr()));
+    }
     expect(TokenType::Semicolon, true);
-
-    read->target = std::move(expr);
 
     return read;
 }

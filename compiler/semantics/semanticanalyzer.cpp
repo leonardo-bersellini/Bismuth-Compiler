@@ -141,7 +141,7 @@ void SemanticAnalyzer::analyzeStmt(const Stmt *stmt)
     else if(auto s = dynamic_cast<const BreakStmt*>(stmt))
     {
         if(loopDepth == 0) {
-            errorLog->addError("invalid break stmt inside current scope [-InvalidBreakContext]", s->position);
+            errorLog->addError("invalid break stmt inside current scope", s->position);
         }
     }
 
@@ -149,7 +149,7 @@ void SemanticAnalyzer::analyzeStmt(const Stmt *stmt)
     else if(auto s = dynamic_cast<const ContinueStmt*>(stmt))
     {
         if(loopDepth == 0) {
-            errorLog->addError("invalid continue stmt inside current scope [-InvalidContinueContext]", s->position);
+            errorLog->addError("invalid continue stmt inside current scope", s->position);
         }
     }
 
@@ -159,10 +159,10 @@ void SemanticAnalyzer::analyzeStmt(const Stmt *stmt)
         analyzeNamespace(s);
     }
 
-    // Print Call
-    else if(auto s = dynamic_cast<const PrintStmt*>(stmt))
+    // Output Call
+    else if(auto s = dynamic_cast<const OutputStmt*>(stmt))
     {
-        analyzePrint(s);
+        analyzeOutput(s);
     }
 
     // ReadInput Call
@@ -522,10 +522,8 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
  * ad un array di caratteri da stampare.
  */
 
-void SemanticAnalyzer::analyzePrint(const PrintStmt* s)
+void SemanticAnalyzer::analyzeOutput(const OutputStmt* s)
 {
-    ExprAnalysisResult result = analyzeExpr(s->content.get());
-
     auto allowedPrintType = [](const Type& t) -> bool
     {
         if(t.isPrimitive() && !(t.asPrimitive() == PrimitiveType::Void))
@@ -537,10 +535,17 @@ void SemanticAnalyzer::analyzePrint(const PrintStmt* s)
         return false;
     };
 
-    if(!allowedPrintType(result.type)) {
-        errorLog->addError("invalid parameter type in print() call (" + types::toString(result.type) + ")", s->position);
-        return;
-    }
+    auto analyzeOne = [&, this](const Expr* e)
+    {
+        ExprAnalysisResult result = analyzeExpr(e);
+
+        if(!allowedPrintType(result.type)) {
+            errorLog->addError("invalid parameter type in output statement (" + types::toString(result.type) + ")", s->position);
+            return;
+        }
+    };
+
+    for(const auto& c : s->contents) analyzeOne(c.get());
 
     return;
 }
@@ -552,19 +557,6 @@ void SemanticAnalyzer::analyzePrint(const PrintStmt* s)
 
 void SemanticAnalyzer::analyzeInput(const InputStmt* s)
 {
-    //controllo di target valido
-    if(!s->target->isLValue()) {
-        errorLog->addError("could not read and save a value inside an expression that is not an lvalue", s->position);
-        return;
-    }
-
-    ExprAnalysisResult r = analyzeExpr(s->target.get());
-
-    if(r.isConst) {
-        errorLog->addError("could not overwrite a constant value with console input", s->position);
-        return;
-    }
-
     auto allowedInputType = [](const Type& t) -> bool
     {
         if(t.isPrimitive() && t.asPrimitive() != PrimitiveType::Void)
@@ -576,16 +568,32 @@ void SemanticAnalyzer::analyzeInput(const InputStmt* s)
         return false;
     };
 
-    if(!allowedInputType(r.type)) {
-        errorLog->addError("invalid call or 'get-input' on a variable of type " + types::toString(r.type), s->position);
-        return;
-    }
+    auto analyzeOne = [&, this](const Expr* e)
+    {
+        if(!e->isLValue()) {
+            errorLog->addError("could not read and save a value inside an expression that is not an lvalue", e->position);
+            return;
+        }
+        
+        ExprAnalysisResult r = analyzeExpr(e);
 
-    //update futuro
-    if(r.type.is(PrimitiveType::Double)) {
-        errorLog->addError("read function (get-input) is not yet implemented for double types", s->position);
-        return;
-    }
+        if(r.isConst) {
+            errorLog->addError("could not overwrite a constant value with console input", e->position);
+            return;
+        }
+        if(!allowedInputType(r.type)) {
+            errorLog->addError("invalid call or 'get-input' on a variable of type " + types::toString(r.type), e->position);
+            return;
+        }
+
+        //update futuro
+        if(r.type.is(PrimitiveType::Double)) {
+            errorLog->addError("read function (get-input) is not yet implemented for double types", e->position);
+            return;
+        }
+    };
+
+    for(const auto& t : s->targets) analyzeOne(t.get());
 
     return;
 }

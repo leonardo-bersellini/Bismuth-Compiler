@@ -637,9 +637,9 @@ void CodeGenerator::generateStmt(const Stmt *stmt)
     }
 
     // Print Stmt
-    else if(auto s = dynamic_cast<const PrintStmt*>(stmt))
+    else if(auto s = dynamic_cast<const OutputStmt*>(stmt))
     {
-        generatePrintStmt(s);
+        generateOutputStmt(s);
     }
 
     // Read Stmt
@@ -1014,11 +1014,21 @@ void CodeGenerator::generateNamespaceStmt(const NamespaceStmt* st)
  * 
  * La funzione di print si adatta anche a tipi non string, richiamando altre funzione runtime
  * di print specifiche, dedotte in base al tipo.
+ * 
+ * La funzione principale esegue la vera funzione di generazione per ogni valore.
  */
 
-void CodeGenerator::generatePrintStmt(const PrintStmt* st)
+void CodeGenerator::generateOutputStmt(const OutputStmt* st)
 {
-    ExprGenResult expr = generateExpr(st->content.get());
+    for(const auto& val : st->contents) 
+        generateOutputValue(val.get());
+
+    return;
+}
+
+void CodeGenerator::generateOutputValue(const Expr* ex)
+{
+    ExprGenResult expr = generateExpr(ex);
 
     llvm::Type* voidTy = getLLVMType(Type(PrimitiveType::Void));
     llvm::Type* exprTy = getLLVMType(expr.type);
@@ -1085,11 +1095,21 @@ void CodeGenerator::generatePrintStmt(const PrintStmt* st)
  * Questa funzione si occupa della generazione della funzione built-in di get-input.
  * Come per la funzione di print, la funzione di input varia in base al tipo del target,
  * ovvero in base al tipo della variabile da salvare.
+ * 
+ * La funzione di generazione principale richiama quella di generazione per ogni valore.
  */
 
 void CodeGenerator::generateInputStmt(const InputStmt* st)
 {
-    VarInfo targetInfo = generateLValueAddress(st->target.get());
+    for(const auto& val : st->targets)
+        generateInputValue(val.get());
+
+    return;
+}
+
+void CodeGenerator::generateInputValue(const Expr* ex)
+{
+    VarInfo targetInfo = generateLValueAddress(ex);
 
     llvm::Value* targetAddr = targetInfo.llvmValue;
     Type targetType = targetInfo.type;
@@ -1283,7 +1303,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         ExprGenResult currentValue{loadSymbol, symbol.type};
         ExprGenResult opResult = generateBinaryOp(s->op, currentValue, rhsValue);
 
-        auto casted = coerceValue(opResult, opResult.type);
+        auto casted = coerceValue(opResult, symbol.type);
 
         Builder.CreateStore(casted, symbol.llvmValue);
 

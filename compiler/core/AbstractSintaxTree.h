@@ -233,14 +233,14 @@ public:
     std::vector<std::unique_ptr<Stmt>> body;
 };
 
-class PrintStmt : public Stmt {
+class OutputStmt : public Stmt {
 public:
-    std::unique_ptr<Expr> content;
+    std::vector<std::unique_ptr<Expr>> contents;
 };
 
 class InputStmt : public Stmt {
 public:
-    std::unique_ptr<Expr> target;
+    std::vector<std::unique_ptr<Expr>> targets;
 };
 
 class StructStmt : public Stmt {

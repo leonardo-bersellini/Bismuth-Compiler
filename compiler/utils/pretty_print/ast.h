@@ -153,10 +153,20 @@ inline void printStmt(const Stmt* stmt, int depth = 0)
         }
     }
 
-    else if(auto s = dynamic_cast<const PrintStmt*>(stmt)) {
-        std::cout << indent << "PrintStmt:" << std::endl;
-        std::cout << std::string((depth + 1) * 2, ' ') << "Content:" << std::endl;
-        printAST(s->content.get(), depth +2);
+    else if (auto s = dynamic_cast<const OutputStmt*>(stmt)) {
+        std::cout << indent << "OutputStmt:" << std::endl;
+        std::cout << std::string((depth + 1) * 2, ' ') << "Contents:" << std::endl;
+        for (const auto& expr : s->contents) {
+            printAST(expr.get(), depth + 2);
+        }
+    }
+
+    else if (auto s = dynamic_cast<const InputStmt*>(stmt)) {
+        std::cout << indent << "InputStmt:" << std::endl;
+        std::cout << std::string((depth + 1) * 2, ' ') << "Targets:" << std::endl;
+        for (const auto& expr : s->targets) {
+            printAST(expr.get(), depth + 2);
+        }
     }
 
     else if (auto s = dynamic_cast<const SwitchStmt*>(stmt)) {

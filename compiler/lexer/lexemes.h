@@ -28,7 +28,8 @@ inline const std::unordered_map<std::string, TokenType> operatorsTable = {
     {"{", TokenType::LBrace},     {"}", TokenType::RBrace},
     {";", TokenType::Semicolon},
     {":", TokenType::Colon},      {"::", TokenType::ColonColon},
-    {",", TokenType::Comma},
+    {",", TokenType::Comma}, 
+    {"<<", TokenType::LessLess},  {">>", TokenType::GreaterGreater},     
 };
 
 inline const std::size_t getMaxOperatorLen() 

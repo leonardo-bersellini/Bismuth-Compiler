@@ -88,8 +88,10 @@ private:
     void generateWhileStmt(const WhileStmt* st);
     void generateSwitchStmt(const SwitchStmt* st);
     void generateNamespaceStmt(const NamespaceStmt* st);
-    void generatePrintStmt(const PrintStmt* st);
+    void generateOutputStmt(const OutputStmt* st);
+    void generateOutputValue(const Expr*);
     void generateInputStmt(const InputStmt* st);
+    void generateInputValue(const Expr*);
 
     std::vector<llvm::ConstantInt*> collectCaseLabels(const CaseStmt* c, const CaseStmt*& leaf);
     llvm::ConstantInt* generateConstantLabel(const Expr* label);
