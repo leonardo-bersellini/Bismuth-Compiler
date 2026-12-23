@@ -99,7 +99,7 @@ public:
     TokenType op;
     std::unique_ptr<Expr> operand;
 
-    bool isLValue() const override { return false; }
+    bool isLValue() const override { return op == TokenType::Star; } //*deref
     bool isConstantExpr() const override { return false; }
 };
 

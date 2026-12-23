@@ -420,6 +420,18 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         return VarInfo(elemAddr, Type(at.elementType));
     }
 
+    // ptr dereferentiation
+    if(auto unary = dynamic_cast<const UnaryExpr*>(target); 
+        unary && unary->op == TokenType::Star)
+    {
+        ExprGenResult ptr = generateExpr(unary->operand.get());
+
+        if(!ptr.type.isPointer())
+            throw bsm::exception("dereference of non-pointer");
+
+        return VarInfo(ptr.llvm_value, ptr.type.getAs<PointerType>().pointingType);
+    }
+
     throw bsm::exception("codegen internal error: unsupported lvalue expression");
 }
 
@@ -1343,6 +1355,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         return ExprGenResult{array, Type{s->type}};
     }
 
+    // Nullptr Expression
     else if(auto s = dynamic_cast<const NullptrLiteralExpr*>(expr))
     {
         llvm::Value* val = llvm::ConstantPointerNull::get(llvm::PointerType::getUnqual(Context));
@@ -1540,6 +1553,7 @@ ExprGenResult CodeGenerator::generateBinaryOp(TokenType op, ExprGenResult left, 
 
 ExprGenResult CodeGenerator::generateUnaryExpr(const UnaryExpr *expr)
 {
+    // operator&
     if(expr->op == TokenType::Ampersand) 
     {
         VarInfo operand = generateLValueAddress(expr->operand.get());
@@ -1550,6 +1564,17 @@ ExprGenResult CodeGenerator::generateUnaryExpr(const UnaryExpr *expr)
         Type ptrTy = operand.type.isPrimitive() ? PointerType(operand.type.asPrimitive())
                                                 : PointerType(operand.type.getAs<ArrayType>().elementType);
         return ExprGenResult{operand.llvmValue, ptrTy};
+    }
+
+    // operator*
+    if(expr->op == TokenType::Star)
+    {
+        VarInfo target = generateLValueAddress(expr);
+
+        return ExprGenResult{
+            Builder.CreateLoad(getLLVMType(target.type), target.llvmValue, "deref"),
+            target.type
+        };
     }
 
     //recursive call

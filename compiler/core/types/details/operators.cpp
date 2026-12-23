@@ -149,4 +149,12 @@ namespace types::__details
         return PrimitiveType::Error;
     }
 
+    Type unary::deref_result_type(Type t)
+    {
+        if(t.isPointer())
+            return t.getAs<PointerType>().pointingType;
+
+        return PrimitiveType::Error;
+    }
+
 } // namespace details

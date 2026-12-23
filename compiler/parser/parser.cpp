@@ -1248,8 +1248,8 @@ std::unique_ptr<Expr> Parser::parseFactor()
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
-    else if(check(TokenType::Minus) || check(TokenType::Plus) 
-            || check(TokenType::LogicalNot) || check(TokenType::Ampersand))
+    else if(check(TokenType::Minus) || check(TokenType::Plus) || check(TokenType::LogicalNot) 
+            || check(TokenType::Ampersand) || check(TokenType::Star))
     {
         return parseUnaryOpExpr();
     }
