@@ -52,6 +52,7 @@ The project is continuously evolving, becoming progressively more complete and r
 - `arrays`, complex types and static arrays
 - `namespaces` declarations and access
 - `print` and `read`: stdout and stdin built-in functions
+- `pointers` 
 
 **Supported expressions**
 - Arithmetic, comparison, and logical operators
@@ -60,6 +61,8 @@ The project is continuously evolving, becoming progressively more complete and r
 - Parenthesized expressions
 - Access to an array element
 - Compound Assignment operators (+=)
+- Address operator (unary &)
+- Dereferentiation operator (unary *)
 
 ---
 
@@ -73,7 +76,6 @@ The project is continuously evolving, becoming progressively more complete and r
 - LLVM 18.1.8
 - CMake ≥ 3.16
 - C++20 compiler
-- MinGW/UCRT64 toolchain
 
 ---
 
@@ -85,7 +87,7 @@ Choose one of the following options:
 
 Go to the release section and select the latest version, then download and extract the packages to use the compiler.
 
-From this repository: `Releases` > `Bismuth Vx.x.x` > `bismuth-Vx.x.x-win64.zip`
+From this repository: `Releases` > `Bismuth Vx.x.x` > `bismuth-<version>-<os>.zip`
 
 
 ### • Build from source
@@ -117,37 +119,11 @@ cmake --build build
 |------|----------|
 | `-o <file>` | Compiles and produces an object file (`.obj`) |
 | `-e <file>` | Compiles, links and produces an exe file (`.exe`) |
-| `--llvm-ir` | Prints the generated LLVM IR to stdout |
-| `--verbose` | Shows detailed information during execution |
+| `-IR` `--llvm-ir` | Prints the generated LLVM IR to stdout |
+| `-Vb` `--verbose` | Shows detailed information during execution |
 | `--no-generation` | Compiles but does not generate any output file |
-| `--hide-warnings` | Hide collected warnings |
+| `-Wh` `--hide-warnings` | Hide collected warnings |
 | `--no-ansi` | Disable the ansi mode for output colors | 
-
----
-
-## Testing
-
-The project includes a test suite based on [Catch2](https://github.com/catchorg/Catch2) (v3), 
-covering the Lexer, Parser, and other compiler components.
-
-Tests are enabled by default in **Debug** builds and disabled in **Release**, so that building 
-just the final executable doesn't require fetching/compiling Catch2.
-
-The tests executable will be found in the bin directory with the other compiled files and can be launched using the Catch2 flags. (es: *bismuth_tests -r console -s*, which will print all stout of the tests in the console mode).
-
-### Build and run
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DLLVM_DIR="/path/to/llvm-install/lib/cmake/llvm"
-cmake --build build
-ctest --test-dir build
-```
-
-To enable/disable tests explicitly, regardless of build type:
-
-```bash
-cmake -B build -DBUILD_TESTING=ON   # or OFF
-```
 
 ---
 
@@ -157,20 +133,18 @@ cmake -B build -DBUILD_TESTING=ON   # or OFF
 ```
 compiler/
 ├── codegen/
-├── constants/
+├── core/
 ├── driver/
 ├── errors/
 ├── preprocessor/
 ├── lexer/
 ├── parser/
 ├── semantics/
+├── sourcemanager/
 └── utils/
 
 runtime/
 └── src/ 
-
-tests/
-└── test_***.cpp
 
 third-party/
 └── lld-libs/
@@ -192,7 +166,7 @@ bin/
 
 ## Roadmap 
 
-The language is continuously evolving, with new features and improvements being added over time. The long-term direction is to gradually move toward a more complete and realistic language and compiler, with syntax increasingly inspired by C++.
+The language is continuously evolving, with new features and improvements being added over time. The long-term direction is to gradually move toward a more complete and realistic language and compiler.
 
 Contributions, suggestions, and feedback are welcome.
 
