@@ -1,0 +1,256 @@
+const int N = 6;
+const int OP_LOADI = 1;
+const int OP_ADD = 2;
+const int OP_MUL = 3;
+const int OP_SUB = 4;
+const int OP_JNZ = 5;
+
+namespace test {
+    int failures = 0;
+
+    void expect(int got, int want) {
+        if (got != want) {
+            failures += 1;
+            print("FAIL got=");
+            print(got);
+            print(" want=");
+            print(want);
+        }
+    }
+}
+
+namespace mathx {
+    int gcd(int a, int b) {
+        if (b == 0) { return a; }
+        return gcd(b, a % b);
+    }
+
+    int power(int base, int exp) {
+        int result = 1;
+        while (exp > 0) {
+            if (exp % 2 == 1) { result *= base; }
+            base *= base;
+            exp /= 2;
+        }
+        return result;
+    }
+
+    bool isPrime(int n) {
+        if (n < 2) { return false; }
+        int d = 2;
+        while (d * d <= n) {
+            if (n % d == 0) { return false; }
+            d += 1;
+        }
+        return true;
+    }
+
+    int fib(int n) {
+        int a = 0;
+        int b = 1;
+        for (int i = 0; i < n; i += 1) {
+            int t = a + b;
+            a = b;
+            b = t;
+        }
+        return a;
+    }
+
+    double sqrtNewton(double x) {
+        double g = x;
+        for (int i = 0; i < 30; i += 1) {
+            g = (g + x / g) / 2.0;
+        }
+        return g;
+    }
+}
+
+namespace app {
+    namespace util {
+        int twice(int x) { return x * 2; }
+    }
+}
+
+int b2i(bool b) {
+    if (b) { return 1; }
+    return 0;
+}
+
+int classify(int n) {
+    switch (n % 4) {
+        case 0: return 10;
+        case 1: return 11;
+        case 2: return 12;
+        default: return 13;
+    }
+    return 0;
+}
+
+int neighbors(int[36] g, int r, int c) {
+    int n = 0;
+    for (int dr = -1; dr <= 1; dr += 1) {
+        for (int dc = -1; dc <= 1; dc += 1) {
+            if (dr == 0 && dc == 0) { continue; }
+            int rr = r + dr;
+            int cc = c + dc;
+            if (rr >= 0 && rr < N && cc >= 0 && cc < N) {
+                n += g[rr * N + cc];
+            }
+        }
+    }
+    return n;
+}
+
+// register VM: 3 ints per instruction (op, a, b); op 0 = HALT
+int run(int[24] prog) {
+    int[4] regs;
+    for (int i = 0; i < 4; i += 1) { regs[i] = 0; }
+    int pc = 0;
+    int steps = 0;
+    while (steps < 1000) {
+        int op = prog[pc * 3];
+        int a = prog[pc * 3 + 1];
+        int b = prog[pc * 3 + 2];
+        pc += 1;
+        steps += 1;
+        if (op == OP_LOADI) { regs[a] = b; }
+        elif (op == OP_ADD) { regs[a] += regs[b]; }
+        elif (op == OP_MUL) { regs[a] *= regs[b]; }
+        elif (op == OP_SUB) { regs[a] -= regs[b]; }
+        elif (op == OP_JNZ) {
+            if (regs[a] != 0) { pc = b; }
+        }
+        else { break; }
+    }
+    return regs[0];
+}
+
+int main() {
+    // math + namespaces
+    test::expect(mathx::gcd(48, 18), 6);
+    test::expect(mathx::power(2, 10), 1024);
+    test::expect(mathx::power(3, 5), 243);
+    test::expect(mathx::fib(10), 55);
+    test::expect(mathx::fib(20), 6765);
+    test::expect(app::util::twice(21), 42);
+
+    // double + int->double promotion
+    double r2 = mathx::sqrtNewton(2.0);
+    double diff = r2 - 1.41421356;
+    if (diff < 0.0) { diff = -diff; }
+    int ok = 0;
+    if (diff < 0.000001) { ok = 1; }
+    test::expect(ok, 1);
+    double half = 7 / 2;
+    test::expect(b2i(half == 3.0), 1);
+
+    // switch
+    test::expect(classify(5), 11);
+    test::expect(classify(7), 13);
+    test::expect(classify(8), 10);
+
+    // shadowing
+    int x = 1;
+    {
+        int x = 2;
+        x += 1;
+    }
+    test::expect(x, 1);
+
+    // chars
+    char[8] word = "bismuth";
+    int vowels = 0;
+    for (int i = 0; i < 7; i += 1) {
+        char ch = word[i];
+        if (ch == 'a' || ch == 'e' || ch == 'i' || ch == 'o' || ch == 'u') { vowels += 1; }
+    }
+    test::expect(vowels, 2);
+
+    // sieve vs isPrime
+    int[101] sieve;
+    for (int i = 0; i < 101; i += 1) { sieve[i] = 1; }
+    sieve[0] = 0;
+    sieve[1] = 0;
+    int p = 2;
+    while (p * p <= 100) {
+        if (sieve[p] == 1) {
+            for (int j = p * p; j <= 100; j += p) { sieve[j] = 0; }
+        }
+        p += 1;
+    }
+    int primes = 0;
+    int mismatches = 0;
+    for (int i = 0; i <= 100; i += 1) {
+        primes += sieve[i];
+        if (sieve[i] != b2i(mathx::isPrime(i))) { mismatches += 1; }
+    }
+    test::expect(primes, 25);
+    test::expect(mismatches, 0);
+
+    // bubble sort + break/continue
+    int[8] data;
+    data[0] = 42; data[1] = 7;  data[2] = 19; data[3] = 3;
+    data[4] = 88; data[5] = 56; data[6] = 1;  data[7] = 30;
+    for (int pass = 0; pass < 8; pass += 1) {
+        bool swapped = false;
+        for (int i = 0; i < 7 - pass; i += 1) {
+            if (data[i] > data[i + 1]) {
+                int t = data[i];
+                data[i] = data[i + 1];
+                data[i + 1] = t;
+                swapped = true;
+            }
+        }
+        if (!swapped) { break; }
+    }
+    test::expect(data[0], 1);
+    test::expect(data[7], 88);
+    int big = 0;
+    for (int i = 0; i < 8; i += 1) {
+        if (data[i] < 5) { continue; }
+        big += data[i];
+    }
+    test::expect(big, 242);
+
+    // VM: 5! then sum 1..10 reusing the same program array
+    int[24] prog;
+    for (int i = 0; i < 24; i += 1) { prog[i] = 0; }
+    prog[0] = 1;  prog[2] = 1;               // LOADI r0, 1
+    prog[3] = 1;  prog[4] = 1; prog[5] = 5;  // LOADI r1, 5
+    prog[6] = 1;  prog[7] = 2; prog[8] = 1;  // LOADI r2, 1
+    prog[9] = 3;  prog[11] = 1;              // MUL r0, r1
+    prog[12] = 4; prog[13] = 1; prog[14] = 2;// SUB r1, r2
+    prog[15] = 5; prog[16] = 1; prog[17] = 3;// JNZ r1, 3
+    test::expect(run(prog), 120);
+    prog[2] = 0;   // r0 = 0
+    prog[5] = 10;  // r1 = 10
+    prog[9] = 2;   // ADD r0, r1
+    test::expect(run(prog), 55);
+
+    // Game of Life: glider on 6x6, 4 generations = shift by (+1,+1)
+    int[36] cur;
+    int[36] nxt;
+    for (int i = 0; i < 36; i += 1) { cur[i] = 0; nxt[i] = 0; }
+    cur[1] = 1; cur[8] = 1; cur[12] = 1; cur[13] = 1; cur[14] = 1;
+    for (int gen = 0; gen < 4; gen += 1) {
+        for (int r = 0; r < N; r += 1) {
+            for (int c = 0; c < N; c += 1) {
+                int k = neighbors(cur, r, c);
+                int alive = cur[r * N + c];
+                if (alive == 1 && (k == 2 || k == 3)) { nxt[r * N + c] = 1; }
+                elif (alive == 0 && k == 3) { nxt[r * N + c] = 1; }
+                else { nxt[r * N + c] = 0; }
+            }
+        }
+        for (int i = 0; i < 36; i += 1) { cur[i] = nxt[i]; }
+    }
+    int pop = 0;
+    for (int i = 0; i < 36; i += 1) { pop += cur[i]; }
+    test::expect(pop, 5);
+    test::expect(cur[21], 1);
+    test::expect(cur[1], 0);
+
+    print("failures: ");
+    print(test::failures);
+    return test::failures;
+}

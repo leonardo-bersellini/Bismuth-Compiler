@@ -1,0 +1,41 @@
+
+
+void printArray(int[] s, int n)       // the signature's first parameter has the shape of an array, 
+{                                     // but it is a pointer to the first element
+    print << "array: ";
+
+    for(int i=0; i<n; i+=1) {
+        print << s[i] << " ";
+    }
+
+    return;
+}
+
+void b()
+{
+    int n = 81;
+    int* s = &n;           // use operator& to assign the address of a variable to a ptr
+
+    bool t = true;
+    bool* c = &t;
+
+    double* k = nullptr;   // nullptr makes the ptr point to nothing
+    // print(*k);          // accessing nullptr leads to UB
+
+    print << n << " " << (*s) << "\n";
+}
+
+int main() {
+
+    b();
+
+    int[5] a = [1, 1, 1, 1, 1];
+    int[4] b = [0, 0, 5, 3];
+    int[0] s;
+
+    a = b;             // b is assignable to a, because it has less elements
+
+    printArray(a, 5);  // it is passed a pointer to the first element
+
+    return 0;
+}

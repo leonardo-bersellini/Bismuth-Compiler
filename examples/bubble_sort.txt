@@ -20,10 +20,9 @@ int main() {
     }
 
     for(int k = 0; k < 6; k += 1) {
-        print(arr[k]);
-        print(" ");
+        print << arr[k] << " ";
     }
-    print("\n");
+    print << "\n";
 
     return 0;
 }

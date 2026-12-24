@@ -6,7 +6,6 @@ int sumTo(int n) {
 }
 
 int main() {
-    print(sumTo(5000));
-    print("\n");
+    print << sumTo(5000) << "\n";
     return 0;
 }

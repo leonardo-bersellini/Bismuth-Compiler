@@ -14,8 +14,7 @@ namespace math {
 
 int main() {
     for(int i = 0; i < 3; i += 1) {
-        print(math::gcd(math::values[i], math::values[i+1]));
-        print("\n");
+        print << math::gcd(math::values[i], math::values[i+1]) << "\n";
     }
     return 0;
 }

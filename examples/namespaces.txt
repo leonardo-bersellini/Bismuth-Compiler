@@ -15,14 +15,14 @@ namespace math
 namespace A 
 {
    int FuncA() { 
-       print("function A"); print("\n");
+       print << "function A" << "\n";
        return 0;
    }
    
    namespace nested
    {
        void FuncB() {
-           print("function B"); print("\n");
+           print << "function B" << "\n";
        }
    }
 
@@ -32,12 +32,10 @@ namespace A
 
 int main() 
 {
-    print("namespaces modules!");
-    print("\n");
+    print << "namespaces modules!" << "\n";
 
     int a = -34;
-    print("abs of -34: ");
-    print(math::abs(a));
+    print << "abs of -34: " << math::abs(a);
 
     A::FuncA();
     A::nested::FuncB();

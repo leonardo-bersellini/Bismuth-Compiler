@@ -12,42 +12,38 @@ char[3] str;
 char c;
 bool t;
 
-print("\n-- valore int --\n");
-read a;
-print("il numero che hai inserito e':"); print(a);
+print << "\n-- valore int --\n";
+read >> a;
+print << "il valore che hai inserito e': " << a;
 /*
-print("\n-- valore double --\n");
-read b;
-print("il numero che hai inserito e':"); print(b);
+print << "\n-- valore double --\n";
+read >> b;
+print << "il valore che hai inserito e': " << b;
 */
-print("\n-- valore char[2] --\n");
-read str[2];
-print("il numero che hai inserito e':"); print(str[2]);
+print << "\n-- valore char[2] --\n";
+read >> str[2];
+print << "il valore che hai inserito e':" << str[2];
 
-print("\n-- valore char --\n");
-read c;
-print("il numero che hai inserito e':"); print(c);
+print << "\n-- valore char --\n";
+read >> c;
+print << "il valore che hai inserito e':" << c;
 
-print("\n-- valore bool--\n");
-read t;
-print("il numero che hai inserito e':"); print(t);
+print << "\n-- valore bool--\n";
+read >> t;
+print << "il valore che hai inserito e':" << t << "\n";
 
 int x = 5;
     int y = 10;
-    print(x + y);
-    print("\n");
+    print << x + y << "\n";
 
     x = x + 1;
-    print(x);
-    print("\n");
+    print << x << "\n";
 
     double d = 3.14;
     d = d * 2;
-    print(d);
-    print("\n");
+    print << d << "\n";
 
-    print('c');
-    print("\n");
+    print << 'c' << "\n";
 
     bool flag = true;
     int counter = 0;
@@ -59,8 +55,7 @@ int x = 5;
         counter = counter + i;
     }
 
-    print(counter);
-    print("\n");
+    print << counter << "\n";
 
     while (counter > 20) {
         counter = counter - 5;
@@ -69,19 +64,16 @@ int x = 5;
         }
     }
 
-    print(counter);
-    print("\n");
+    print << counter << "\n";
 
     if (flag) {
-        print("flag was true");
+        print << "flag was true" << "\n";
     } else {
-        print("flag became false");
+        print << "flag became false" << "\n";
     }
-    print("\n");
 
     const int limit = 100;
-    print(limit);
-    print("\n");
+    print << limit << "\n";
 
 return 0;
 }
