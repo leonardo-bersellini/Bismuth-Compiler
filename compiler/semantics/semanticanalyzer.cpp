@@ -809,16 +809,28 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
         return ExprAnalysisResult{Type(PrimitiveType::Error)};
     }
 
-    if(!baseResult.type.isArray()) {
-        errorLog->addError("indexing a non-array type (" + types::toString(baseResult.type) + ")", s->position);
-        return ExprAnalysisResult{Type(PrimitiveType::Error)};
+    PrimitiveType elementType;
+    bool isConst;
+
+    if(baseResult.type.isArray())
+    {
+        elementType = baseResult.type.getAs<ArrayType>().elementType;
+        isConst = baseResult.isConst;
+    }
+    else if(baseResult.type.isPointer())
+    {
+        elementType = baseResult.type.getAs<PointerType>().pointingType;
+        isConst = false;
+    }
+    else {
+        errorLog->addError("indexing a type that is neither array nor pointer (" + 
+                            types::toString(baseResult.type) + ")", s->position);
+        return {PrimitiveType::Error};
     }
 
     if(!indexResult.type.is(PrimitiveType::Int)) {
         errorLog->addError("array index must be of type integer", s->position);
     }
-
-    PrimitiveType elementType = std::get<ArrayType>(baseResult.type.category).elementType;
 
     return ExprAnalysisResult(Type(elementType), baseResult.isConst);
 }

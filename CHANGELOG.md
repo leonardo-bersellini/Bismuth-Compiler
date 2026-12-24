@@ -25,6 +25,96 @@ each written as `field_name:` followed by its value.
  
  ---
 
+ **V 0.20.4** &ensp; <@leonardo-bersellini> &emsp; 23 . 12 . 2026
+
+ `commit:` Pointers dereferentiation *-o- (873c693)* 
+ <br>
+ `scope:` Codegen, Types, Parser
+ <br>
+ `features:` Unary operator* for dereferencing a pointer
+
+ ---
+
+ **V 0.20.3** &ensp; <@leonardo-bersellini> &emsp; 23 . 12 . 2026
+
+ `commit:` Null value for pointers *-o- (d218e5b)* 
+ <br>
+ `scope:` All
+ <br>
+ `features:` Add nullptr
+
+ ---
+
+ **V 0.20.2** &ensp; <@leonardo-bersellini> &emsp; 22 . 12 . 2026
+
+ `commit:` Pointers assignment *-o- (b00d85a)* 
+ <br>
+ `scope:` All
+ <br>
+ `features:` Assignment of values to pointer variables
+
+ ---
+
+ **V 0.20.1** &ensp; <@leonardo-bersellini> &emsp; 22 . 12 . 2026
+
+ `commit:` Improve semantic control logic of print and read statements *-o- (d7d9332)* 
+ <br>
+ `scope:` Semantics
+ <br>
+ `features:` Better code of semantic control
+
+ ---
+
+ **V 0.20.0** &ensp; <@leonardo-bersellini> &emsp; 21 . 12 . 2026
+
+ `commit:` Pointers declaration *-o- (85e9fe8)* 
+ <br>
+ `scope:` All
+ <br>
+ `features:` Declaration of a variable of pointer type
+
+ ---
+
+ **V 0.19.4** &ensp; <@leonardo-bersellini> &emsp; 21 . 12 . 2026
+
+ `commit:` Introduce pointers in the type system *-o- (607e2b7)* 
+ <br>
+ `scope:` Types
+ <br>
+ `features:` New type: pointers (T*)
+
+ ---
+
+ **V 0.19.3** &ensp; <@leonardo-bersellini> &emsp; 21 . 12 . 2026
+
+ `commit:` Globals in codegen scopestack are saved using varinfo *-o- (41b1996)* 
+ <br>
+ `scope:` Codegen
+ <br>
+ `features:` Also globals are stored as VarInfo
+
+ ---
+
+ **V 0.19.2** &ensp; <@leonardo-bersellini> &emsp; 20 . 12 . 2026
+
+ `commit:` Improve some errors messages *-o- (9e0101c)* 
+ <br>
+ `scope:` Parser, Semantics
+ <br>
+ `features:` improve logs of errors
+
+ ---
+
+ **V 0.19.1** &ensp; <@leonardo-bersellini> &emsp; 20 . 12 . 2026
+
+ `commit:` Short-circuit logical operators *-o- (62df8d2)* 
+ <br>
+ `scope:` Codegen
+ <br>
+ `features:` Makes logical operators short-circuit (&&, ||)
+
+ ---
+
  **V 0.19.0** &ensp; <@leonardo-bersellini> &emsp; 19 . 12 . 2026
 
  `commit:` Assignment of arrays with different dimensions *-o- (37f2521)* 

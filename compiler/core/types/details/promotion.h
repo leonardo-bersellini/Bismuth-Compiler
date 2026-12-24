@@ -36,6 +36,12 @@ namespace types::__details::tables
         {
             [](const Type& t1, const Type& t2) -> bool { return t1.isPointer() && t2.isNullptr(); },
             [](const Type& t1, const Type& t2) -> Type { return t1; }
+        },
+        // T*, T[N] -> T* (decadimento a puntatore al primo elemento)
+        {
+            [](const Type& t1, const Type& t2) -> bool { if(!t1.isPointer() || !t2.isArray()) return false;
+                        return t1.getAs<PointerType>().pointingType == t2.getAs<ArrayType>().elementType; },
+            [](const Type& t1, const Type& t2) -> Type { return t1; }
         }
     };
 }

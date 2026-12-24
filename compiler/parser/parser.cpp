@@ -350,6 +350,12 @@ Type Parser::parseArrayType()
 
     expect(TokenType::LBracket, true);
 
+    // conversione di int[] a puntatore
+    if(check(TokenType::RBracket)) {
+        advance();
+        return PointerType(elementType); 
+    }
+
     auto size_expr = parseExpr();
 
     if(peek(1).type == TokenType::Star) {
