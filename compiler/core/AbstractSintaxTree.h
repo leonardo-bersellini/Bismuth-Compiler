@@ -108,6 +108,7 @@ public:
     std::string name;
     Qualifiers qualifiers;
     std::vector<std::unique_ptr<Expr>> args;
+    mutable Type returnType; //inseribile in fase semantica
 
     bool isLValue() const override { return false; }
     bool isConstantExpr() const override { return false; }

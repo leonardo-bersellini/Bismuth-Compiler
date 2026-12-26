@@ -899,6 +899,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
                 }
             }
 
+            // salvataggio delle informazioni del tipo di ritorno
+            s->returnType = f.returnType;
+
             return ExprAnalysisResult{f.returnType};
         },
         [&](const VariableSymbol& v) {

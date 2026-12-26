@@ -61,7 +61,6 @@ private:
     LoopStack loopStack;
 
     llvm::Type* getLLVMType(const Type &type);
-    Type getType(llvm::Type *type);
     llvm::Constant* getDefaultValue(const Type& type);
     llvm::Constant* getConstantFromLiteral(const Expr* literal);
     llvm::Value* castValue(llvm::Value* value, PrimitiveType from, PrimitiveType to);

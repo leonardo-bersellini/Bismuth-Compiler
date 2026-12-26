@@ -184,46 +184,6 @@ llvm::Type* CodeGenerator::getLLVMType(const Type &type)
 }
 
 /*
- * Inversa di getLLVMType, permette di convertire i tipi di llvm in tipi
- * dell'enumerazione standard del nostro ast.
- */
-
-Type CodeGenerator::getType(llvm::Type *type)
-{
-    if (type->isIntegerTy(1))
-        return Type(PrimitiveType::Bool);
-
-    if (type->isIntegerTy(8))
-        return Type(PrimitiveType::Char);
-
-    if (type->isIntegerTy(32))
-        return Type(PrimitiveType::Int);
-
-    if (type->isDoubleTy())
-        return Type(PrimitiveType::Double);
-
-    if (type->isVoidTy())
-        return Type(PrimitiveType::Void);
-
-    if(type->isArrayTy()) {
-        PrimitiveType elementTy = getType(type->getArrayElementType()).asPrimitive();
-
-        //dall'elemento singolo si deduce il tipo dell'array
-        switch (elementTy) {
-            case PrimitiveType::Int:
-            case PrimitiveType::Double:
-            case PrimitiveType::Char:
-            case PrimitiveType::Bool:
-                return Type{ArrayType(elementTy, type->getArrayNumElements())};
-
-            default: return Type(PrimitiveType::Error);
-        }
-    }
-
-    return Type(PrimitiveType::Error);
-}
-
-/*
  * Questa funzione restituisce un valore llvm di default per ogni tipo richiesto.
  * I valori di default sono utilizzati per inizializzare variabili globali non inizializzate 
  * nel codice ricevuto.
@@ -1402,10 +1362,7 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
             args.push_back(generateExpr(arg.get()).llvm_value);
         }
 
-        return ExprGenResult {
-            Builder.CreateCall(callee, args),
-            getType(callee->getReturnType())
-        };
+        return ExprGenResult { Builder.CreateCall(callee, args), s->returnType };
     }
 
     // Binary Expression
