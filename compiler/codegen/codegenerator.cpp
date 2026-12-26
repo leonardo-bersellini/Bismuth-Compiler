@@ -1315,6 +1315,21 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
     // Array Literal Expression
     else if(auto s = dynamic_cast<const LiteralArrayExpr*>(expr))
     {
+        // gestione di stringa letterale inline
+        if(s->type.elementType == PrimitiveType::Char) 
+        {
+            std::string str;
+            str.reserve(s->elements.size());
+
+            for(const auto& ch : s->elements)
+                str.push_back(dynamic_cast<const CharExpr*>(ch.get())->value);
+
+            return ExprGenResult {
+                Builder.CreateGlobalString(str, "inline-str"),
+                s->type
+            };
+        }
+
         llvm::ArrayType* arrType = llvm::cast<llvm::ArrayType>(getLLVMType(Type{s->type}));
         llvm::AllocaInst* array = createEntryAlloca(arrType);
 
