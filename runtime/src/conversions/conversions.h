@@ -17,13 +17,14 @@ extern "C"
 {
     // CONVERSIONE TO STRING
     //
-    // Le funzione accettano come parametro la stringa stessa sulla quale scrivere il valore
+    // Le funzioni accettano come parametro la stringa stessa sulla quale scrivere il valore
     // convertito, per non dover possedere la memoria utilizzata per l'output (char* puntatore).
-    // Per questo motivo ritorna invece la lunghezza.
+    // Per questo motivo ritornano invece la lunghezza.
     //
     size_t bsm_int32_to_str(int32_t value, char* out, size_t outCapacity);
     size_t bsm_double_to_str(double value, char* out, size_t outCapacity);
     const char* bsm_bool_to_str(bool value, size_t& len);
+    size_t bsm_ptr_to_str(const void* ptr, char* out);
 
     // CONVERSIONI FROM STRING
     //

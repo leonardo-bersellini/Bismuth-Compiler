@@ -1027,11 +1027,14 @@ void CodeGenerator::generateOutputValue(const Expr* ex)
             }
             return false;
         },
-        [] (const PointerType& p) -> bool {
-            return false;
+        [&](const PointerType& p) -> bool {
+            printWithConversion("bsm_print_ptr"); 
+            return true;
         },
-        [] (const NullType& p) -> bool {
-            return false;
+        [&](const NullType& p) -> bool {
+            llvm::Value* str = Builder.CreateGlobalString("nullptr");
+            printString(str, 7); 
+            return true;
         },
         [&](const ArrayType& a) -> bool {
             switch(a.elementType) {

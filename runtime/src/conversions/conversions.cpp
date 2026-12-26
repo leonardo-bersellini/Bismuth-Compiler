@@ -1,6 +1,6 @@
 #include "conversions.h"
 
-#include <stdint.h>
+#include <cstdint>
 
 // int32 -> char[]
 size_t bsm_int32_to_str(int32_t value, char* out, size_t outCapacity)
@@ -92,6 +92,24 @@ const char* bsm_bool_to_str(bool value, size_t& len)
     const char* str = value ? "true" : "false";
     len = value ? 4 : 5;
     return str;
+}
+
+// ptr* -> char[]
+size_t bsm_ptr_to_str(const void* ptr, char* out)
+{
+    constexpr char digits[] = "0123456789abcdef";
+
+    std::uintptr_t value = reinterpret_cast<std::uintptr_t>(ptr);
+
+    out[0] = '0'; out[1] = 'x';
+
+    // da destra verso sinistra: indici 17..2
+    for (std::size_t i = 17; i >= 2; --i) {
+        out[i] = digits[value & 0xF];
+        value >>= 4;
+    }
+
+    return 18;
 }
 
 // char[] -> int32

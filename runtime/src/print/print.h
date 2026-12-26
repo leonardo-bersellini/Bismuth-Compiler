@@ -33,6 +33,7 @@ extern "C"
     void bsm_print_double(double value);
     void bsm_print_char(char value);
     void bsm_print_bool(bool value);
+    void bsm_print_ptr(const void* ptr);
 }
 
 #endif //_BSM_PRINT_

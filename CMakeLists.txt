@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.21.1
+    VERSION 0.21.2
     LANGUAGES CXX
     DESCRIPTION "Bismuth: a compiler developed in C++ and LLVM"
 )
@@ -178,7 +178,7 @@ else()
     set(EXE_SUFFIX "_${CMAKE_BUILD_TYPE}")
 endif()
 
-set_target_properties(Bismuth PROPERTIES OUTPUT_NAME "Bismuth${EXE_SUFFIX}")
+set_target_properties(Bismuth PROPERTIES OUTPUT_NAME "bismuth${EXE_SUFFIX}")
 
 
 # POST-BUILD CONFIGURATION (THIRD-PARTY)

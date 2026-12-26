@@ -64,3 +64,10 @@ void bsm_print_bool(bool value)
     bsm_print(str, s);
 }
 
+void bsm_print_ptr(const void* ptr)
+{
+    char str[18];
+    size_t len = bsm_ptr_to_str(ptr, str);
+
+    bsm_print(str, len);
+}

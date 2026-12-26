@@ -532,6 +532,8 @@ void SemanticAnalyzer::analyzeOutput(const OutputStmt* s)
         if(t.isArray() && t.getAs<ArrayType>().elementType == PrimitiveType::Char)
             return true;
 
+        if(t.isPointer() || t.isNullptr()) return true;
+
         return false;
     };
 
