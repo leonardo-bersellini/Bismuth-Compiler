@@ -37,6 +37,7 @@ add_library(BismuthCore STATIC
 
   compiler/codegen/codegenerator.cpp 
   compiler/codegen/codegenerator.h 
+  compiler/codegen/build.cpp
   compiler/codegen/stacks/codegen_scopestack.h
   compiler/codegen/stacks/loop_stack.h
   compiler/codegen/linker/linker.h

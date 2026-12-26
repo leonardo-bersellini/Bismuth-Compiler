@@ -1,23 +1,13 @@
 #ifndef CODEGENERATOR_H
 #define CODEGENERATOR_H
 
-#include "llvm/IR/IRBuilder.h"
+#include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Module.h>
-#include "llvm/IR/LLVMContext.h"
+#include <llvm/IR/LLVMContext.h>
 
-#include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Type.h>
 #include <llvm/IR/Value.h>
 #include <llvm/IR/Constants.h>
-
-//build target
-#include <llvm/IR/LegacyPassManager.h>
-#include <llvm/Support/TargetSelect.h>
-#include <llvm/Support/FileSystem.h>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/MC/TargetRegistry.h>
-#include <llvm/Target/TargetMachine.h>
-#include <llvm/TargetParser/Host.h>
 
 #include "core/AbstractSintaxTree.h"
 
@@ -43,8 +33,8 @@ public:
     void assignNamespaceTable(NamespaceTable& namespaceTable);
 
     void emitIR();      //ir code
-    void buildTargetObj(const std::string &target_path, bool debug = false); //creazione target obj
-    bool link(const std::string &objFile, const std::string &outputExe, bool debug = false); //linking exe from obj
+    void buildTargetObj(const std::string &target_path, bool debug = false); 
+    bool link(const std::string &objFile, const std::string &outputExe, bool debug = false);
 
 private:
     llvm::LLVMContext Context;                              // Contesto llvm incluso dalle funzioni
