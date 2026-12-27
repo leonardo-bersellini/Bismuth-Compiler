@@ -7,6 +7,12 @@
 
 #include <variant>
 
+// Dichiarazione di una promozione implicita tra tipi primitivi
+// Il tipo risultante della promozione è il primo parametro
+#define PRIMITIVE_PROMOTION(A, B) \
+    [](const Type& t1, const Type& t2) -> bool { return t1.is(PrimitiveType::A) && t2.is(PrimitiveType::B);}, \
+    [](const Type& t1, const Type& t2) -> Type { return PrimitiveType::A; } 
+
 namespace types::__details::tables
 {
     // PROMOTION TABLE  {type, type} -> promotion type
@@ -14,15 +20,21 @@ namespace types::__details::tables
     // Err/Void, Any -> Err   // una coppia con errore o void ritorna errore
     inline const type_table<const Type&, const Type&> promotion_table = 
     {
-        // int, double -> double
+        // int, double -> int
         {
-            [](const Type& t1, const Type& t2) -> bool { return t1.is(PrimitiveType::Int) && t2.is(PrimitiveType::Double);},
-            [](const Type& t1, const Type& t2) -> Type { return PrimitiveType::Double; }
+            PRIMITIVE_PROMOTION(Int, Double)
         },
         // double, int -> double
         {
-            [](const Type& t1, const Type& t2) -> bool { return t1.is(PrimitiveType::Double) && t2.is(PrimitiveType::Int);},
-            [](const Type& t1, const Type& t2) -> Type { return PrimitiveType::Double; }
+            PRIMITIVE_PROMOTION(Double, Int)
+        },
+        // char, int -> char
+        {
+            PRIMITIVE_PROMOTION(Char, Int)
+        },
+        // int, char -> int
+        {
+            PRIMITIVE_PROMOTION(Int, Char)
         },
         //char[n], char[>n] -> char[>n] (un array è compatibile con un array più piccolo)
         {

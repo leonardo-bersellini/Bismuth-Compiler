@@ -160,9 +160,14 @@ llvm::Value* CodeGenerator::castValue(llvm::Value *value, PrimitiveType from, Pr
     if(from == PrimitiveType::Int && to == PrimitiveType::Double)
         return Builder.CreateSIToFP(value, getLLVMType(Type(PrimitiveType::Double)), "sitofp");
 
-    //non ancora utilizzato in types.h, non valido
     if(from == PrimitiveType::Double && to == PrimitiveType::Int)
         return Builder.CreateFPToSI(value, getLLVMType(Type(PrimitiveType::Int)), "fptosi");
+
+    if(from == PrimitiveType::Int && to == PrimitiveType::Char)
+        return Builder.CreateTrunc(value, getLLVMType(to), "trunc:i32->i8");
+
+    if(from == PrimitiveType::Char && to == PrimitiveType::Int)
+        return Builder.CreateSExt(value, getLLVMType(to), "extend:i8->i32");
 
     // Cast non supportato
     return value;
