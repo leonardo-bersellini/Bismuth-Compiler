@@ -17,7 +17,6 @@
 
 #include "utils/ansi/ansi.h"
 #include "utils/namespace/namespace.h"
-#include "utils/pretty_print/prettyprint.h"
 
 #include "utils/exceptions/bsmexcept.h"
 #include "utils/exceptions/format.h"
@@ -373,14 +372,6 @@ bool CompilerDriver::compilePipeline(const std::string &source, const CompilerOp
     {
         reportCliMsg("\nsource text:\n" + clr::bright_black + source + clr::reset);
 
-        printProgramTokens(tokens);
-
-        reportCliMsg("\nprogram statements:\n");
-        for (const auto& stmt : program->statements) {
-            printStmt(stmt.get());
-        }
-
-        reportCliMsg("\nNo errors found\n");
         reportCliMsg("Building obj target...\n");
 
         codegen.emitIR();
