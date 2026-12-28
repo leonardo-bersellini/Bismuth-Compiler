@@ -142,6 +142,7 @@ namespace
         {TokenType::Star, "*"},
         {TokenType::Slash, "/"},
         {TokenType::Percent, "%"},
+        {TokenType::Ampersand, "&"},
         {TokenType::PlusEqual, "+="},
         {TokenType::MinusEqual, "-="},
         {TokenType::StarEqual,"*="},

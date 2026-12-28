@@ -143,6 +143,11 @@ namespace types::__details
         if(t.isPrimitive())
             return PointerType(t.asPrimitive());
 
+        if(t.isPointer()) {
+            const PointerType& p = t.getAs<PointerType>();
+            return PointerType(p.base(), p.levels() + 1);
+        }
+
         if(t.isArray())
             return PointerType(t.getAs<ArrayType>().elementType);
 
@@ -152,7 +157,7 @@ namespace types::__details
     Type unary::deref_result_type(Type t)
     {
         if(t.isPointer())
-            return t.getAs<PointerType>().pointingType;
+            return t.getAs<PointerType>().pointee();
 
         return PrimitiveType::Error;
     }

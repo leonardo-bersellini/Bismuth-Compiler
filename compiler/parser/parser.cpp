@@ -312,9 +312,12 @@ Type Parser::parseDeclarationType()
 {
     auto parsePointerType = [&]() -> Type 
     {
-        Type ptr = PointerType(types::toPrimitiveType(advance().lexeme));
-        advance(); // consuma *
-        return ptr;
+        PrimitiveType base = types::toPrimitiveType(advance().lexeme);
+        int depth = 0;
+        while(check(TokenType::Star)) {
+            advance(); depth++;
+        }
+        return PointerType(base, depth);
     };
 
     if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword)) 

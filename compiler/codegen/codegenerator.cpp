@@ -255,12 +255,11 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         if(arr.type.isPointer())
         {
             const PointerType& pt = std::get<PointerType>(arr.type.category);
-            Type elementType(pt.pointingType);
 
             llvm::Value* elementAddr = Builder.CreateGEP(
-                getLLVMType(elementType), base, index, "ptr.elem.addr");
+                getLLVMType(pt.pointee()), base, index, "ptr.elem.addr");
 
-            return VarInfo(elementAddr, elementType);
+            return VarInfo(elementAddr, pt.pointee());
         }
         
         //gestione array per valore
@@ -287,7 +286,7 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         if(!ptr.type.isPointer())
             throw bsm::exception("dereference of non-pointer");
 
-        return VarInfo(ptr.llvm_value, ptr.type.getAs<PointerType>().pointingType);
+        return VarInfo(ptr.llvm_value, ptr.type.getAs<PointerType>().pointee());
     }
 
     throw bsm::exception("codegen internal error: unsupported lvalue expression");
@@ -1451,11 +1450,10 @@ ExprGenResult CodeGenerator::generateUnaryExpr(const UnaryExpr *expr)
     {
         VarInfo operand = generateLValueAddress(expr->operand.get());
 
-        if(!(operand.type.isPrimitive() || operand.type.isArray())) 
-            throw bsm::exception("could not handle operator& on a type which is not array or primitive");
+        Type ptrTy = types::unaryResultType(TokenType::Ampersand, operand.type);
+        if(ptrTy.isError())
+            throw bsm::exception("internal compiler error: operator& on an unsupported type");
             
-        Type ptrTy = operand.type.isPrimitive() ? PointerType(operand.type.asPrimitive())
-                                                : PointerType(operand.type.getAs<ArrayType>().elementType);
         return ExprGenResult{operand.llvmValue, ptrTy};
     }
 

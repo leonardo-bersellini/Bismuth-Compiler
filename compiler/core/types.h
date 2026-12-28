@@ -29,12 +29,24 @@ enum class PrimitiveType {
     Error
 };
 
+struct Type; //forward
+
 struct PointerType
 {
-    PointerType() : pointingType(PrimitiveType::Error) {}
-    PointerType(const PrimitiveType t) : pointingType(t) {}
+    PointerType() : pointingType(PrimitiveType::Error), depth(1) {}
+    PointerType(PrimitiveType t, std::size_t d = 1)
+        : pointingType(t), depth(d == 0 ? 1 : d) {}
 
+    PrimitiveType base() const { return pointingType; }
+    std::size_t levels() const { return depth; }
+
+    Type pointee() const; //forward
+
+    bool operator==(const PointerType&) const = default;
+
+private:
     PrimitiveType pointingType;
+    std::size_t depth;
 };
 
 // assegnabile a qualsiasi pointertype e a null'altro.
@@ -111,7 +123,7 @@ public:
     bool isError() const {
         return std::visit(TypeVisitor{
             [](const PrimitiveType& p) { return p == PrimitiveType::Error; },
-            [](const PointerType& p) { return p.pointingType == PrimitiveType::Error; },
+            [](const PointerType& p) { return p.pointee() == PrimitiveType::Error; },
             [](const NullType& n) { return false; },
             [](const ArrayType& a) { return a.elementType == PrimitiveType::Error; },
             [](const StructType& s) { return false; }
@@ -140,7 +152,7 @@ public:
             [&](const PointerType& p) {
                 if(!std::holds_alternative<PointerType>(other.category)) 
                     return false;
-                return p.pointingType == std::get<PointerType>(other.category).pointingType;
+                return p.pointee() == std::get<PointerType>(other.category).pointee();
             },
             [&](const NullType& n) {
                 return other.isNullptr();
@@ -158,6 +170,12 @@ public:
         }, category);
     }
 };
+
+inline Type PointerType::pointee() const
+{
+    if(depth > 1) return Type(PointerType(pointingType, depth - 1));
+    return Type(pointingType);
+}
 
 #include "types/include.h"
 
@@ -194,7 +212,7 @@ inline std::string types::toString(const Type& type)
             return "Unknown";
         },
         [](const PointerType& p) -> std::string {
-            return types::toString(p.pointingType) + "*";
+            return types::toString(p.pointee()) + "*";
         },
         [](const NullType& n) -> std::string {
             return "nullptr";

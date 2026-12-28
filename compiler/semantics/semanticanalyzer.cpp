@@ -206,7 +206,7 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         errorLog->addWarning("declaration of const variable '" + s->name + "' without initialization", s->position);
     }
 
-    if(s->type.isPointer() && s->type.getAs<PointerType>().pointingType == PrimitiveType::Void) {
+    if(s->type.isPointer() && s->type.getAs<PointerType>().base() == PrimitiveType::Void) {
         errorLog->addError("could not declare a pointer of type void", s->position);
         return;
     }
@@ -819,7 +819,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
         return ExprAnalysisResult{Type(PrimitiveType::Error)};
     }
 
-    PrimitiveType elementType;
+    Type elementType;
     bool isConst;
 
     if(baseResult.type.isArray())
@@ -829,7 +829,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
     }
     else if(baseResult.type.isPointer())
     {
-        elementType = baseResult.type.getAs<PointerType>().pointingType;
+        elementType = baseResult.type.getAs<PointerType>().pointee();
         isConst = false;
     }
     else {
