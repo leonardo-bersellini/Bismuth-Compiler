@@ -1241,6 +1241,11 @@ std::unique_ptr<Expr> Parser::parseFactor()
             // Accesso a indice di un array
             return parseArrayAccessExpr(nameInfo);
         }
+        else if(check(TokenType::Dot))
+        {
+            // Accesso a membro di un oggetto
+            return parseObjectAccessExpr(nameInfo); 
+        }
         else {
             // Variabile
             return parseVariableExpr(nameInfo);
@@ -1392,6 +1397,29 @@ std::unique_ptr<Expr> Parser::parseArrayAccessExpr(QualifiedName nameInfo)
     arrAccess->base = std::move(base);
     arrAccess->index = std::move(index);
     return arrAccess;
+}
+
+std::unique_ptr<Expr> Parser::parseObjectAccessExpr(QualifiedName nameInfo)
+{
+    auto object = make_unique_expr<VariableExpr>();
+    object->name = nameInfo.name;
+    object->qualifiers = nameInfo.qualifiers;
+
+    //access: object.member
+
+    auto access = make_unique_expr<ObjectAccessExpr>();
+    access->instance = std::move(object);
+
+    expect(TokenType::Dot);
+
+    std::string member = peek().lexeme;
+
+    if(!expect(TokenType::Identifier)) 
+        return make_unique_expr<ErrorExpr>();
+
+    access->member = member;
+
+    return access;
 }
 
 std::unique_ptr<Expr> Parser::parseVariableExpr(QualifiedName nameInfo)

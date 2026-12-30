@@ -85,6 +85,7 @@ private:
     std::unique_ptr<Expr> parseArrayLiteralExpr();
     std::unique_ptr<Expr> parseFunctionCallExpr(QualifiedName);
     std::unique_ptr<Expr> parseArrayAccessExpr(QualifiedName);
+    std::unique_ptr<Expr> parseObjectAccessExpr(QualifiedName);
     std::unique_ptr<Expr> parseVariableExpr(QualifiedName);
     std::unique_ptr<Expr> parseUnaryOpExpr();
 

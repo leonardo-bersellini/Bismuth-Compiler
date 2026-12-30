@@ -64,6 +64,7 @@ private:
     ExprAnalysisResult analyzeOpComposedAssignmentExpr(const OpComposedAssignmentExpr* s);
     ExprAnalysisResult analyzeVariableExpr(const VariableExpr* s);
     ExprAnalysisResult analyzeArrayAccessExpr(const ArrayAccessExpr* s);
+    ExprAnalysisResult analyzeObjectAccessExpr(const ObjectAccessExpr* s);
     ExprAnalysisResult analyzeLiteralArrayExpr(const LiteralArrayExpr* s);
     ExprAnalysisResult analyzeCallExpr(const CallExpr* s);
     ExprAnalysisResult analyzeUnaryExpr(const UnaryExpr* s);

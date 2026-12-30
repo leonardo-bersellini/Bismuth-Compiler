@@ -289,6 +289,27 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         return VarInfo(ptr.llvm_value, ptr.type.getAs<PointerType>().pointee());
     }
 
+    // instance (object) access
+    if(auto access = dynamic_cast<const ObjectAccessExpr*>(target))
+    {
+        // recupero della struct
+        VarInfo obj = generateLValueAddress(access->instance.get());
+        const auto& name = obj.type.getAs<StructType>()._typename;
+        const StructPrototype* proto = structTable().find(name);
+
+        for(std::size_t i = 0; i < proto->members.size(); i++)
+        {
+            if(proto->members[i].name != access->member) continue;
+
+            llvm::Value* addr = Builder.CreateStructGEP(
+                getLLVMType(obj.type), obj.llvmValue, i, "member.addr");
+
+            return VarInfo(addr, proto->members[i].getType());
+        }
+
+        throw bsm::exception("unknown struct member: " + access->member);
+    }
+
     throw bsm::exception("codegen internal error: unsupported lvalue expression");
 }
 
@@ -1207,6 +1228,15 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
 
         return ExprGenResult
             {Builder.CreateLoad(getLLVMType(element.type), element.llvmValue), element.type};
+    }
+
+    // Object Access Expr
+    else if(auto s = dynamic_cast<const ObjectAccessExpr*>(expr))
+    {
+        VarInfo member = generateLValueAddress(s);
+
+        return ExprGenResult 
+            {Builder.CreateLoad(getLLVMType(member.type), member.llvmValue), member.type};
     }
 
     // Array Literal Expression

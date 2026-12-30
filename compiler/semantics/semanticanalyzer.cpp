@@ -703,6 +703,12 @@ ExprAnalysisResult SemanticAnalyzer::analyzeExpr(const Expr *expr)
         return analyzeArrayAccessExpr(s);
     }
 
+    // Object access Expression
+    else if(auto s = dynamic_cast<const ObjectAccessExpr*>(expr))
+    {
+        return analyzeObjectAccessExpr(s);
+    }
+
     //Array literal Expression
     else if(auto s = dynamic_cast<const LiteralArrayExpr*>(expr))
     {
@@ -843,6 +849,31 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
     }
 
     return ExprAnalysisResult(Type(elementType), baseResult.isConst);
+}
+
+ExprAnalysisResult SemanticAnalyzer::analyzeObjectAccessExpr(const ObjectAccessExpr* s)
+{
+    ExprAnalysisResult base = analyzeExpr(s->instance.get());
+
+    if(base.type.isError()) return {base.type};
+
+    if(!base.type.isStruct()) {
+        errorLog->addError("could not access member of a non-struct type", s->position);
+        return {PrimitiveType::Error};
+    }
+
+    // assunzione sicura:
+    // la struct è presente nella tabella, ed il prototipo non è nullptr
+    std::string struct_name = base.type.getAs<StructType>()._typename;
+    const StructPrototype* p = structTable().find(struct_name);
+
+    for(const StructMember& m : p->members) {
+        if(m.name == s->member) 
+            return {m.getType(), std::get<VariableSymbol>(m.symbol.category).isConst};
+    }
+
+    errorLog->addError("struct '" + struct_name + "' has no member named '" + s->member + "'", s->position);
+    return {PrimitiveType::Error};
 }
 
 ExprAnalysisResult SemanticAnalyzer::analyzeLiteralArrayExpr(const LiteralArrayExpr* s)

@@ -139,6 +139,15 @@ public:
     bool isConstantExpr() const override { return false; }
 };
 
+class ObjectAccessExpr : public Expr {
+public:
+    std::unique_ptr<Expr> instance;
+    std::string member;
+
+    bool isLValue() const override { return true; }
+    bool isConstantExpr() const override { return false; }
+};
+
 class NullptrLiteralExpr : public Expr {
 public:
     bool isLValue() const override { return false; }
