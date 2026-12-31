@@ -84,10 +84,12 @@ private:
     std::unique_ptr<Expr> parseBoolLiteralExpr();
     std::unique_ptr<Expr> parseArrayLiteralExpr();
     std::unique_ptr<Expr> parseFunctionCallExpr(QualifiedName);
-    std::unique_ptr<Expr> parseArrayAccessExpr(QualifiedName);
-    std::unique_ptr<Expr> parseObjectAccessExpr(QualifiedName);
     std::unique_ptr<Expr> parseVariableExpr(QualifiedName);
     std::unique_ptr<Expr> parseUnaryOpExpr();
+    std::unique_ptr<Expr> parsePostfix(std::unique_ptr<Expr>);
+    std::unique_ptr<Expr> parseArrayAccessExpr(std::unique_ptr<Expr>);
+    std::unique_ptr<Expr> parseObjectAccessExpr(std::unique_ptr<Expr>);
+    
 
 };
 

@@ -1231,26 +1231,11 @@ std::unique_ptr<Expr> Parser::parseFactor()
     {
         auto nameInfo = resolveQualifiedName();
 
-        if(check(TokenType::LParen))
-        {
-            // Call Expr
-            return parseFunctionCallExpr(nameInfo);
-        }
-        else if(check(TokenType::LBracket))
-        {
-            // Accesso a indice di un array
-            return parseArrayAccessExpr(nameInfo);
-        }
-        else if(check(TokenType::Dot))
-        {
-            // Accesso a membro di un oggetto
-            return parseObjectAccessExpr(nameInfo); 
-        }
-        else {
-            // Variabile
-            return parseVariableExpr(nameInfo);
-        }
+        auto primary = check(TokenType::LParen)
+                ? parseFunctionCallExpr(nameInfo)
+                : parseVariableExpr(nameInfo);
 
+        return parsePostfix(std::move(primary));
     }
     
     // Parentesi
@@ -1260,7 +1245,7 @@ std::unique_ptr<Expr> Parser::parseFactor()
 
         auto expr = parseExpr(); //call ricorsiva
         expect(TokenType::RParen, true);
-        return expr;
+        return parsePostfix(std::move(expr));
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
@@ -1383,45 +1368,6 @@ std::unique_ptr<Expr> Parser::parseFunctionCallExpr(QualifiedName nameInfo)
     return call;
 }
 
-std::unique_ptr<Expr> Parser::parseArrayAccessExpr(QualifiedName nameInfo)
-{
-    auto base = make_unique_expr<VariableExpr>();
-    base->name = nameInfo.name; 
-    base->qualifiers = nameInfo.qualifiers;
-        
-    expect(TokenType::LBracket, true);
-    auto index = parseExpr();
-    expect(TokenType::RBracket, true);
-
-    auto arrAccess = make_unique_expr<ArrayAccessExpr>();
-    arrAccess->base = std::move(base);
-    arrAccess->index = std::move(index);
-    return arrAccess;
-}
-
-std::unique_ptr<Expr> Parser::parseObjectAccessExpr(QualifiedName nameInfo)
-{
-    auto object = make_unique_expr<VariableExpr>();
-    object->name = nameInfo.name;
-    object->qualifiers = nameInfo.qualifiers;
-
-    //access: object.member
-
-    auto access = make_unique_expr<ObjectAccessExpr>();
-    access->instance = std::move(object);
-
-    expect(TokenType::Dot);
-
-    std::string member = peek().lexeme;
-
-    if(!expect(TokenType::Identifier)) 
-        return make_unique_expr<ErrorExpr>();
-
-    access->member = member;
-
-    return access;
-}
-
 std::unique_ptr<Expr> Parser::parseVariableExpr(QualifiedName nameInfo)
 {
     auto variableExpr = make_unique_expr<VariableExpr>();
@@ -1432,10 +1378,64 @@ std::unique_ptr<Expr> Parser::parseVariableExpr(QualifiedName nameInfo)
 
 std::unique_ptr<Expr> Parser::parseUnaryOpExpr()
 {
-    TokenType op = advance().type; //consuma il token '-' o '+'
+    TokenType op = advance().type; //es. '+', '-', '!'
 
     auto unaryExpr = make_unique_expr<UnaryExpr>();
     unaryExpr->op = op;
     unaryExpr->operand = parseFactor(); //call ricorsiva
     return unaryExpr;
 }
+
+/*
+ * Parsing postfix
+ * Questa espressioni possono trovarsi concatenate ad altre espressioni.
+ * Per tanto, il parsing deve essere eseguito partendo da un'espressione primaria
+ * che viene utilizzata come base per altre espressioni, se ve ne si trovano di concatenate.
+ * Il tutto è gestito dall'helper parsePostfix, che appunto prende l'espressione primaria come
+ * parametro e richiama il parsing delle espressioni che vi sono collegate.
+ * 
+ * es.  struct.member[i].submember = x; 
+ */
+
+std::unique_ptr<Expr> Parser::parsePostfix(std::unique_ptr<Expr> expr)
+{
+    while(true)
+    {
+        if(check(TokenType::LBracket))
+            expr = parseArrayAccessExpr(std::move(expr));
+        else if(check(TokenType::Dot))
+            expr = parseObjectAccessExpr(std::move(expr));
+        else
+            return expr;
+    }
+}
+
+// parte aspettandosi un token '[', la base è l'array a cui si accede
+std::unique_ptr<Expr> Parser::parseArrayAccessExpr(std::unique_ptr<Expr> base)
+{
+    advance(); // [
+
+    auto arrAccess = make_unique_expr<ArrayAccessExpr>();
+    arrAccess->base = std::move(base);
+    arrAccess->index = parseExpr();
+    expect(TokenType::RBracket, true);
+
+    return arrAccess;
+}
+
+// parte aspettandosi un token '.', la base è l'instanza a cui si accede
+std::unique_ptr<Expr> Parser::parseObjectAccessExpr(std::unique_ptr<Expr> base)
+{
+    advance(); // .
+
+    std::string member = peek().lexeme;
+    if(!expect(TokenType::Identifier))
+        return make_unique_expr<ErrorExpr>();
+
+    auto access = make_unique_expr<ObjectAccessExpr>();
+    access->instance = std::move(base);
+    access->member = std::move(member);
+
+    return access;
+}
+
