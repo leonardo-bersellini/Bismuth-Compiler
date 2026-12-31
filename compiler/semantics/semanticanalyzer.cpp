@@ -868,8 +868,12 @@ ExprAnalysisResult SemanticAnalyzer::analyzeObjectAccessExpr(const ObjectAccessE
     const StructPrototype* p = structTable().find(struct_name);
 
     for(const StructMember& m : p->members) {
-        if(m.name == s->member) 
-            return {m.getType(), std::get<VariableSymbol>(m.symbol.category).isConst};
+        if(m.name == s->member) {
+            bool isConst = base.isConst ? true 
+                            : std::get<VariableSymbol>(m.symbol.category).isConst;
+            return {m.getType(), isConst};
+        } 
+            
     }
 
     errorLog->addError("struct '" + struct_name + "' has no member named '" + s->member + "'", s->position);

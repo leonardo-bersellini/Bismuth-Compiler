@@ -160,7 +160,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
     {
         //Dichiarazione const
 
-        if(peek(1).type == TokenType::TypeKeyword) {
+        if(peek(1).type == TokenType::TypeKeyword || peek(1).type == TokenType::Identifier) {
             return parseDeclarationStmt(true);
         } else {
             errorLog->addError("expected declaration after const keyword", peek().position);
@@ -1003,6 +1003,9 @@ std::unique_ptr<Expr> Parser::parseAssignment()
         std::string name;
         if(auto varExpr = dynamic_cast<const VariableExpr*>(target.get())) {
             name = varExpr->name;
+        }
+        else if(auto obj = dynamic_cast<const ObjectAccessExpr*>(target.get())) {
+            name = obj->member;
         }
 
         auto assign = make_unique_expr<AssignmentExpr>();
