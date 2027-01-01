@@ -121,7 +121,7 @@ void CompilerDriver::initCommandLineParser()
     parser.addHelpOption();
 
     //argomento posizionale: file di input
-    parser.addPositionalArgument("inputfile", "indirizzo del codice sorgente da compilare");
+    parser.addPositionalArgument("inputfile", "path of the source code to be compiled");
 
     for(const PipelineFlag& flag : pipelineFlags)
     {

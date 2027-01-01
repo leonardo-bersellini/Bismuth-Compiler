@@ -23,7 +23,7 @@ namespace clr = ansi::color;
 CodeGenerator::CodeGenerator()
     : Builder(Context)
 {
-    Module = std::make_unique<llvm::Module>("bsm-compiler_module", Context);
+    Module = std::make_unique<llvm::Module>("bsm-compiler-module", Context);
 }
 
 /// --- UTILITIES --- ///
@@ -128,7 +128,7 @@ llvm::Constant* CodeGenerator::getConstantFromLiteral(const Expr* literal)
         for(const auto& elemExpr : arr->elements)
         {
             if(!elemExpr->isConstantExpr()) {
-                throw bsm::exception("codegen internal error: non-constant element in literal array");
+                throw bsm::exception("non-constant element in literal array");
             }
             
             constants.push_back(generateConstLiteral(elemExpr.get()));
@@ -214,7 +214,7 @@ VarInfo CodeGenerator::resolveVariable(const std::string& name)
     if(auto g = scopeStack.lookupGlobal(name))
         return *g;
 
-    throw bsm::exception("codegen internal error: undeclared symbol '" + name + "'");
+    throw bsm::exception("undeclared symbol '" + name + "'");
 }
 
 /*
@@ -234,7 +234,7 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
             llvm::GlobalVariable* global = Module->getGlobalVariable(mangled);
 
             if(!global) {
-                throw bsm::exception("codegen internal error: qualified global variable not found: " + mangled);
+                throw bsm::exception("qualified global variable not found: " + mangled);
             }
             
             return scopeStack.lookupGlobal(mangled).value();
@@ -310,7 +310,7 @@ VarInfo CodeGenerator::generateLValueAddress(const Expr* target)
         throw bsm::exception("unknown struct member: " + access->member);
     }
 
-    throw bsm::exception("codegen internal error: unsupported lvalue expression");
+    throw bsm::exception("unsupported lvalue expression");
 }
 
 /*
@@ -966,7 +966,7 @@ void CodeGenerator::generateOutputValue(const Expr* ex)
     }, expr.type.category);
 
     if(!handled) {
-        throw bsm::exception("codegen internal error: unsupported type for print. type: " + types::toString(expr.type));
+        throw bsm::exception("unsupported type for print. type: " + types::toString(expr.type));
     }
 
     return;
@@ -1053,7 +1053,7 @@ void CodeGenerator::generateInputValue(const Expr* ex)
     }, targetType.category);
 
     if(!handled) {
-        throw bsm::exception("codegen internal error: unsupported type for get-input. type: " + types::toString(targetType));
+        throw bsm::exception("unsupported type for get-input. type: " + types::toString(targetType));
     }
 
     return;
@@ -1099,7 +1099,7 @@ llvm::ConstantInt* CodeGenerator::generateConstantLabel(const Expr* label)
     }
 
     // non dovrebbe mai accadere, garantito dall'analisi semantica
-    throw bsm::exception("codegen internal error: non-constant case label reached codegen");
+    throw bsm::exception("non-constant case label reached codegen");
 }
 
 
@@ -1421,7 +1421,7 @@ ExprGenResult CodeGenerator::generateBinaryOp(TokenType op, ExprGenResult left, 
     case TokenType::Percent:
         return createArithmeticOp(
             [&] { return Builder.CreateSRem(L, R, "sremtmp"); },
-            [&] { throw bsm::exception("codegen internal error: invalid srem (%) float-point op"); 
+            [&] { throw bsm::exception("invalid srem (%) float-point op"); 
                   return nullptr; });
 
     case TokenType::EqualEqual:
