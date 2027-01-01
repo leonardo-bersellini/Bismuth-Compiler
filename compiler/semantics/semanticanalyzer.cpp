@@ -344,6 +344,9 @@ void SemanticAnalyzer::analyzeReturn(const ReturnStmt* s)
             return;
         }
     }
+
+    s->retType = currentFunction->returnType;
+    return;
 }
 
 void SemanticAnalyzer::analyzeIf(const IfStmt* s)
@@ -901,8 +904,9 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
                 }
             }
 
-            // salvataggio delle informazioni del tipo di ritorno
+            // salvataggio delle informazioni del tipo di ritorno e parametri
             s->returnType = f.returnType;
+            s->paramTypes = f.paramTypes;
 
             return ExprAnalysisResult{f.returnType};
         },

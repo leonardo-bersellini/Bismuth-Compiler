@@ -108,7 +108,10 @@ public:
     std::string name;
     Qualifiers qualifiers;
     std::vector<std::unique_ptr<Expr>> args;
-    mutable Type returnType; //inseribile in fase semantica
+
+    //inseribili in fase semantica
+    mutable Type returnType; 
+    mutable std::vector<Type> paramTypes;
 
     bool isLValue() const override { return false; }
     bool isConstantExpr() const override { return false; }
@@ -278,6 +281,7 @@ public:
 class ReturnStmt : public Stmt {
 public:
     std::unique_ptr<Expr> value; //nullptr per 'return;'
+    mutable Type retType; //tipo di ritorno della funzione corrente
 };
 
 // Program

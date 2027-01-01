@@ -539,8 +539,14 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
         std::string st_name = namespaceTable->mangleName(st->name);
 
         if(st->initializer)
-        {   
-            constant = getConstantFromLiteral(st->initializer.get());
+        { 
+            if(st->type.isArray())  
+                constant = getConstantFromLiteral(st->initializer.get());
+            else {
+                // coerce di valori scalari al tipo della variabile globale
+                auto init = generateExpr(st->initializer.get());
+                constant = llvm::cast<llvm::Constant>(coerceValue(init, st->type));
+            }
         } else {
             constant = getDefaultValue(st->type);
         }
@@ -647,15 +653,17 @@ void CodeGenerator::generateFunctionStmt(const FunctionStmt *st)
 
 void CodeGenerator::generateReturnStmt(const ReturnStmt *st)
 {
-    if(st->value) {
-        //return con value
-        llvm::Value* value = generateExpr(st->value.get()).llvm_value;
-        Builder.CreateRet(value);
-        return;
-    } 
-        
     //return senza value
-    Builder.CreateRetVoid();
+    if(!st->value) {
+        Builder.CreateRetVoid();
+        return;
+    }
+
+    //return con value
+    ExprGenResult value = generateExpr(st->value.get());
+    llvm::Value* val = coerceValue(value, st->retType);
+    Builder.CreateRet(val);
+    return;       
 }
 
 void CodeGenerator::generateIfStmt(const IfStmt *st)
@@ -1270,11 +1278,14 @@ ExprGenResult CodeGenerator::generateExpr(const Expr *expr)
         }
         
         llvm::Function *callee = Module->getFunction(func_name);
-        if(!callee) throw bsm::exception("internal compiler error: function not found in module: " + func_name);
+        if(!callee) throw bsm::exception("function not found in module: " + func_name);
 
         std::vector<llvm::Value*> args;
-        for(const std::unique_ptr<Expr> &arg : s->args) {
-            args.push_back(generateExpr(arg.get()).llvm_value);
+        for(std::size_t i=0; i < s->args.size(); i++) 
+        {
+            ExprGenResult a = generateExpr(s->args[i].get());
+            llvm::Value* val = coerceValue(a, s->paramTypes[i]);
+            args.push_back(val);
         }
 
         return ExprGenResult { Builder.CreateCall(callee, args), s->returnType };
