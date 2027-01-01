@@ -963,12 +963,12 @@ ExprAnalysisResult SemanticAnalyzer::analyzeUnaryExpr(const UnaryExpr* s)
 
     Type resultType = Type(types::unaryResultType(s->op, operandResult.type));
 
-    if (resultType.is(PrimitiveType::Error) && !operandResult.type.is(PrimitiveType::Error)) {
+    if(resultType.is(PrimitiveType::Error) && !operandResult.type.is(PrimitiveType::Error)) {
         errorLog->addError("invalid unary operator for type  " +
                            types::toString(operandResult.type), s->position);
     }
 
-    return ExprAnalysisResult{resultType};
+    return ExprAnalysisResult{resultType, operandResult.isConst};
 }
 
 /*

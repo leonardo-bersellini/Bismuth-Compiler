@@ -1007,6 +1007,17 @@ std::unique_ptr<Expr> Parser::parseAssignment()
         else if(auto obj = dynamic_cast<const ObjectAccessExpr*>(target.get())) {
             name = obj->member;
         }
+        else if(auto un = dynamic_cast<const UnaryExpr*>(target.get())) {
+            if(un->op == TokenType::Star) {//ptr deref (*p)
+                if(auto var = dynamic_cast<const VariableExpr*>(un->operand.get()))
+                    name = var->name;
+            }
+        }
+        else if(auto arr = dynamic_cast<const ArrayAccessExpr*>(target.get())) {
+            if(auto v = dynamic_cast<const VariableExpr*>(arr->base.get())) {
+                name = v->name;
+            }
+        }
 
         auto assign = make_unique_expr<AssignmentExpr>();
         assign->target_name = std::move(name);
