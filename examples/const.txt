@@ -1,0 +1,65 @@
+// This file is a test for declaration using const. Every line marked as "error" should log an error.
+
+const int x = 5;
+const int[2] v = [1, 2];
+
+void g(int[] a) { a[0] = 1; }
+
+int h(const int[] a)
+{
+    int n = a[0];
+    a[0] = 1;            // ERROR
+    *a = 1;              // ERROR
+    g(a);                // ERROR
+    return n;
+}
+
+void f(int* p) { *p = 1; }
+
+int* r1() { return &x; } // ERROR
+int* r2() { return v; }  // ERROR
+
+struct Point
+{
+    int x;
+    int y;
+};
+
+int main()
+{
+    // assegnazione diretta
+    x = 10;              // ERROR
+    v[0] = 10;           // ERROR
+
+    // tramite indirizzo
+    *(&x) = 10;          // ERROR
+    int* p1 = &x;        // ERROR
+    int* p2 = v;         // ERROR
+
+    int y = 1;
+    int* q = &y;
+    q = &x;              // ERROR
+    q = v;               // ERROR
+
+    // argomenti
+    f(&x);               // ERROR
+    f(v);                // ERROR
+    g(v);                // ERROR
+
+    // casi validi
+    int z = x;
+    int[2] w = [3, 4];
+    *q = 2;
+    f(&y);
+    g(w);
+    h(v);
+    h(w);
+
+    Point t; 
+    t.y = 8;
+    
+    const Point p;
+    p.x = 8;             // ERROR     
+
+    return 0;
+}
