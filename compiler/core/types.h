@@ -92,12 +92,18 @@ struct StructType
 // variante: possibili tipi assunti da Type
 using TypeCategory = std::variant<PrimitiveType, PointerType, NullType, ArrayType, StructType>;
 
-struct Type {
+class Type {
 public:
     TypeCategory category;
+    bool isConst = false;
 
     Type() = default;
     ~Type() = default;
+
+    template<typename T>
+        requires std::constructible_from<TypeCategory, T>
+    Type(T t, bool isConst = false) : category(t), isConst(isConst) {}
+
     Type(PrimitiveType p) : category(p) {}
     Type(NullType n)      : category(n) {}
     Type(PointerType p)   : category(p) {}
@@ -107,7 +113,6 @@ public:
     bool is(PrimitiveType p) const {
         return std::holds_alternative<PrimitiveType>(category) && std::get<PrimitiveType>(category) == p;
     }
-
     bool isPrimitive() const {
         return std::holds_alternative<PrimitiveType>(category);
     }
@@ -140,9 +145,10 @@ public:
     }
 
     // da utilizzare insieme ai controlli booleani di tipo (può lanciare eccezioni)
-    template<typename S>
-    S getAs() const {
-        return std::get<S>(this->category);
+    template<typename Ty>
+        requires std::constructible_from<TypeCategory, Ty>
+    Ty getAs() const {
+        return std::get<Ty>(this->category);
     }
 
     bool operator==(const Type& other) const {
@@ -178,7 +184,9 @@ public:
 inline Type PointerType::pointee() const
 {
     if(depth > 1) return Type(PointerType(pointingType, depth - 1, pointeeConst));
-    return Type(pointingType);
+
+    //il flag const diventa il const del tipo
+    return Type(pointingType, pointeeConst);
 }
 
 #include "types/include.h"
@@ -203,15 +211,17 @@ inline bool types::isAssignmentCompatible(const Type& destination, const Type& s
 
 inline std::string types::toString(const Type& type) 
 {
+    std::string _const = type.isConst ? "const " : "";
+
     return std::visit(TypeVisitor{
-        [](const PrimitiveType& t) -> std::string {
+        [&](const PrimitiveType& t) -> std::string {
             switch(t) {
-                case PrimitiveType::Int:    return "int";
-                case PrimitiveType::Double: return "double";
-                case PrimitiveType::Char:   return "char";
-                case PrimitiveType::Bool:   return "bool";
-                case PrimitiveType::Void:   return "void";
-                case PrimitiveType::Error:  return "error";
+                case PrimitiveType::Int:    return _const + "int";
+                case PrimitiveType::Double: return _const + "double";
+                case PrimitiveType::Char:   return _const + "char";
+                case PrimitiveType::Bool:   return _const + "bool";
+                case PrimitiveType::Void:   return _const + "void";
+                case PrimitiveType::Error:  return _const + "error";
             }
             return "Unknown";
         },
@@ -222,12 +232,12 @@ inline std::string types::toString(const Type& type)
         [](const NullType& n) -> std::string {
             return "nullptr";
         },
-        [](const ArrayType& a) -> std::string {
+        [&](const ArrayType& a) -> std::string {
             std::string base_type = toString(Type{a.elementType});
-            return base_type + "[" + std::to_string(a.size) + "]";
+            return _const + base_type + "[" + std::to_string(a.size) + "]";
         },
-        [](const StructType& s) -> std::string {
-            return s._typename;
+        [&](const StructType& s) -> std::string {
+            return _const + s._typename;
         }
 
     }, type.category);

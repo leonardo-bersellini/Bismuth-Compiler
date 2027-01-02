@@ -15,9 +15,8 @@
 // struttura di ritorno dell'analisi delle espressioni, racchiude i dati di analisi
 struct ExprAnalysisResult {
     ExprAnalysisResult() = default;
-    ExprAnalysisResult(const Type& t, const bool c = false) : type(t), isConst(c) {}
+    ExprAnalysisResult(const Type& t) : type(t) {}
     Type type;
-    bool isConst;
 };
 
 class SemanticAnalyzer
@@ -72,7 +71,6 @@ private:
 
     bool allPathsReturn(const Stmt* stmt) const;
     std::optional<Symbol> lookupSymbol(Qualifiers q, const std::string& name);
-    bool discardsArrayConst(const Type& dest, const ExprAnalysisResult& src) const;
 };
 
 #endif // SEMANTICANALYZER_H

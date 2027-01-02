@@ -27,6 +27,12 @@ namespace types::__details
                 return PrimitiveType::Error;
         }
 
+        // ptr* = const array[] -> errore
+        if(src.isArray() && src.isConst && dest.isPointer()) {
+            if(!dest.getAs<PointerType>().isPointeeConst())
+                return PrimitiveType::Error;
+        }
+
         if(types::promotionType(dest, src) == dest)
             return dest;
 

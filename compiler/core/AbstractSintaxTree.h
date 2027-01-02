@@ -176,7 +176,6 @@ public:
 class DeclarationStmt : public Stmt {
 public:
     Type type;
-    bool isConst = false;
     std::string name;
     std::unique_ptr<Expr> initializer; //contiene le informazioni di un'eventuale inizializzazione
 };
@@ -268,12 +267,11 @@ public:
 
 struct FunctionParam {
 public:
-    explicit FunctionParam(const Type& t, const std::string& s, const bool& c)
-            : type(t), name(s), isConst(c) {}
+    explicit FunctionParam(const Type& t, const std::string& s)
+            : type(t), name(s) {}
             
     Type type;
     std::string name;
-    bool isConst = false;
 };
 
 class FunctionStmt : public Stmt {

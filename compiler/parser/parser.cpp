@@ -161,7 +161,7 @@ std::unique_ptr<Stmt> Parser::parseStatement()
         //Dichiarazione const
 
         if(peek(1).type == TokenType::TypeKeyword || peek(1).type == TokenType::Identifier) {
-            return parseDeclarationStmt(true);
+            return parseDeclarationStmt();
         } else {
             errorLog->addError("expected declaration after const keyword", peek().position);
             advance(); //consuma const
@@ -308,16 +308,19 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
  * complessi, come per le strutture.
  */
 
-Type Parser::parseDeclarationType(bool isConst)
+Type Parser::parseDeclarationType()
 {
-    auto parsePointerType = [&]() -> Type 
+    bool isConst = check(TokenType::ConstKeyword);
+    if(isConst) advance();
+
+    auto parsePointerType = [&]() -> Type
     {
         PrimitiveType base = types::toPrimitiveType(advance().lexeme);
         int depth = 0;
         while(check(TokenType::Star)) {
             advance(); depth++;
         }
-        return PointerType(base, depth, isConst);
+        return Type{PointerType(base, depth, isConst), isConst};
     };
 
     if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword)) 
@@ -330,12 +333,12 @@ Type Parser::parseDeclarationType(bool isConst)
         if(peek(1).type == TokenType::Star)
             return parsePointerType();
 
-        return Type{types::toPrimitiveType(advance().lexeme)};
+        return Type{types::toPrimitiveType(advance().lexeme), isConst};
     }
 
     if(check(TokenType::Identifier))
     {
-        return Type{StructType(advance().lexeme)};
+        return Type{StructType(advance().lexeme), isConst};
     }
 
     errorLog->addError("expected a type", peek().position);
@@ -347,7 +350,7 @@ Type Parser::parseDeclarationType(bool isConst)
  *  analizzando i token correnti e segnalando eventuali errori.
  */
 
-Type Parser::parseArrayType(bool isConst)
+Type Parser::parseArrayType(const bool isConst)
 {
     PrimitiveType elementType = types::toPrimitiveType(advance().lexeme); //type keyword
 
@@ -356,7 +359,7 @@ Type Parser::parseArrayType(bool isConst)
     // conversione di int[] a puntatore
     if(check(TokenType::RBracket)) {
         advance();
-        return PointerType(elementType, 1, isConst); 
+        return Type{PointerType(elementType, 1, isConst), isConst}; 
     }
 
     auto size_expr = parseExpr();
@@ -377,7 +380,7 @@ Type Parser::parseArrayType(bool isConst)
         }
 
         ArrayType arr(elementType, static_cast<std::size_t>(d->value));
-        return Type{arr};
+        return Type{arr, isConst};
     };
 
     if(auto d = dynamic_cast<const NumberExpr*>(size_expr.get())) 
@@ -452,12 +455,10 @@ QualifiedName Parser::resolveQualifiedName()
  * ovvero int x; e int x = 5;
  */
 
-std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
+std::unique_ptr<Stmt> Parser::parseDeclarationStmt()
 {
-    if(isConstDeclaration) advance(); //consuma 'const'
-
     //costruzione del tipo
-    Type type = parseDeclarationType(isConstDeclaration);
+    Type type = parseDeclarationType();
 
     if(type.isError() || type.is(PrimitiveType::Void)) 
     {
@@ -471,7 +472,6 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
     //creazione dello stmt
     auto d = make_unique_stmt<DeclarationStmt>();
     d->type = std::move(type);
-    d->isConst = isConstDeclaration;
     d->initializer = nullptr;
 
     // lettura del nome (identifier)
@@ -543,13 +543,7 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 
     while(!atListEnd())
     {
-        bool isConst = false;
-        if(check(TokenType::ConstKeyword)) {
-            advance();
-            isConst = true;
-        }
-
-        Type paramType = parseDeclarationType(isConst);
+        Type paramType = parseDeclarationType();
 
         if(paramType.is(PrimitiveType::Void)) {
             errorLog->addError("function parameter cannot be of type void", peek().position);
@@ -564,7 +558,7 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
         } 
         else {
             std::string paramName = advance().lexeme;  // legge il nome del parametro
-            params.push_back(FunctionParam(paramType, paramName, isConst));
+            params.push_back(FunctionParam(paramType, paramName));
         }
 
         if(!check(TokenType::RParen)) expect(TokenType::Comma, true);

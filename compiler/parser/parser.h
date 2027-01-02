@@ -46,12 +46,12 @@ private:
     std::unique_ptr<Stmt> parseStatement();
 
     std::unique_ptr<Stmt> parseBranchBody();
-    Type parseDeclarationType(bool isConst = false);
-    Type parseArrayType(bool isConst = false); 
+    Type parseDeclarationType();
+    Type parseArrayType(const bool); 
     QualifiedName resolveQualifiedName();
 
     std::unique_ptr<Stmt> parseScopeStmt();
-    std::unique_ptr<Stmt> parseDeclarationStmt(bool isConstDeclaration = false);
+    std::unique_ptr<Stmt> parseDeclarationStmt();
     std::unique_ptr<Stmt> parseFunctionStmt();
     std::unique_ptr<Stmt> parseReturnStmt();
     std::unique_ptr<Stmt> parseIfStmt();

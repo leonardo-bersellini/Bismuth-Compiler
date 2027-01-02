@@ -569,7 +569,7 @@ void CodeGenerator::generateDeclarationStmt(const DeclarationStmt *st)
         llvm::GlobalVariable* var = new llvm::GlobalVariable(
             *Module,
             getLLVMType(st->type), 
-            st->isConst, 
+            st->type.isConst, 
             llvm::GlobalValue::ExternalLinkage,
             constant, 
             st_name
