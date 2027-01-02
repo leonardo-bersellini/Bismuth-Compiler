@@ -126,7 +126,8 @@ std::vector<Token> Lexer::analiseString(const std::string &string, ErrorLog &_er
         else
         {
             m_tokens.push_back(createToken(TokenType::Unknown));
-            errorLog->addError(std::string("carattere non riconosciuto. char: ") + c, currentTextPos);
+            std::string err = "unknown character '" + std::string(1,c) + "'";
+            errorLog->addError(err, currentTextPos);
         }
     }
 

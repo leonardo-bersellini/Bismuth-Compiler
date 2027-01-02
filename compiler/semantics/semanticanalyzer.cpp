@@ -202,7 +202,7 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         return;
     }
 
-    if(s->isConst && !s->initializer) {
+    if(s->type.isConst && !s->initializer) {
         errorLog->addWarning("declaration of const variable '" + s->name + "' without initialization", s->position);
     }
 
@@ -229,7 +229,7 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
         //risultato dell'espressione in assegnazione, valore che si sta assegnando
         ExprAnalysisResult initResult = analyzeExpr(s->initializer.get());
 
-        if (!types::isAssignmentCompatible(s->type, initResult.type)) {
+        if(!types::isAssignmentCompatible(s->type, initResult.type)) {
             errorLog->addError("incompatible type in initialization of '" + s->name + "'  " +
                                 "(comparing " + types::toString(s->type) + " and " 
                                 + types::toString(initResult.type) + ")", s->position);
@@ -251,7 +251,7 @@ void SemanticAnalyzer::analyzeDeclaration(const DeclarationStmt* s)
     if(scopeStack.symbolExistsInCurrentScope(s->name)) {
         errorLog->addError("redeclaration of variable: " + s->name, s->position);
     } else {
-        scopeStack.declareSymbol(s->name, Symbol(VariableSymbol(s->type, s->isConst)));
+        scopeStack.declareSymbol(s->name, Symbol(VariableSymbol(s->type)));
     }
 }
 
@@ -302,7 +302,7 @@ void SemanticAnalyzer::analyseFunction(const FunctionStmt* s)
             continue;
         }
 
-        scopeStack.declareSymbol(p.name, Symbol(VariableSymbol(p.type, p.isConst)));
+        scopeStack.declareSymbol(p.name, Symbol(VariableSymbol(p.type)));
     }
 
     // ogni funzione non-void deve avere un return valido per ogni path
@@ -490,7 +490,7 @@ void SemanticAnalyzer::analyzeNamespace(const NamespaceStmt* s)
                 errorLog->addError("redeclaration of symbol: " + s->name + "::" + d->name, d->position);
                 continue;
             } else {
-                namespaceTable->declareSymbol(d->name, Symbol(VariableSymbol(d->type, d->isConst)));
+                namespaceTable->declareSymbol(d->name, Symbol(VariableSymbol(d->type)));
             }
 
             analyzeStmt(d);
@@ -582,7 +582,7 @@ void SemanticAnalyzer::analyzeInput(const InputStmt* s)
         
         ExprAnalysisResult r = analyzeExpr(e);
 
-        if(r.isConst) {
+        if(r.type.isConst) {
             errorLog->addError("could not overwrite a constant value with console input", e->position);
             return;
         }
@@ -631,7 +631,7 @@ void SemanticAnalyzer::analyzeStruct(const StructStmt* s)
             analyzeDeclaration(d);
             p.members.push_back(StructMember{
                 d->name, 
-                Symbol{VariableSymbol(d->type, d->isConst)}
+                Symbol{VariableSymbol(d->type)}
             });
         }
         else {
@@ -706,6 +706,12 @@ ExprAnalysisResult SemanticAnalyzer::analyzeExpr(const Expr *expr)
         return analyzeArrayAccessExpr(s);
     }
 
+    // Object access Expression
+    else if(auto s = dynamic_cast<const ObjectAccessExpr*>(expr))
+    {
+        return analyzeObjectAccessExpr(s);
+    }
+
     //Array literal Expression
     else if(auto s = dynamic_cast<const LiteralArrayExpr*>(expr))
     {
@@ -715,7 +721,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeExpr(const Expr *expr)
     // Nullptr literal Expression
     else if(auto s = dynamic_cast<const NullptrLiteralExpr*>(expr))
     {
-        return ExprAnalysisResult{Type(NullType()), true};
+        return ExprAnalysisResult{Type(NullType())};
     }
 
     // Function Call Expression
@@ -759,7 +765,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeAssignmentExpr(const AssignmentExpr*
         return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
 
-    if(targetResult.isConst) {
+    if(targetResult.type.isConst) {
         errorLog->addError("forbidden assignment of const variable '" + s->target_name + "'", s->position);
         return ExprAnalysisResult(Type(PrimitiveType::Error));
     }
@@ -804,7 +810,7 @@ ExprAnalysisResult SemanticAnalyzer::analyzeVariableExpr(const VariableExpr* s)
     return std::visit(SymbolVisitor{
         [] (const VariableSymbol& v) 
         {
-            return ExprAnalysisResult(v.type, v.isConst);
+            return ExprAnalysisResult(v.type);
         },
         [&] (const FunctionSymbol& f) {
             errorLog->addError("'" + s->name + "' is a function, cannot be used as a variable", s->position);
@@ -823,17 +829,16 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
     }
 
     Type elementType;
-    bool isConst;
 
     if(baseResult.type.isArray())
     {
         elementType = baseResult.type.getAs<ArrayType>().elementType;
-        isConst = baseResult.isConst;
+        elementType.isConst = baseResult.type.isConst;
     }
     else if(baseResult.type.isPointer())
     {
-        elementType = baseResult.type.getAs<PointerType>().pointee();
-        isConst = false;
+        PointerType p = baseResult.type.getAs<PointerType>();
+        elementType = p.pointee();
     }
     else {
         errorLog->addError("indexing a type that is neither array nor pointer (" + 
@@ -845,7 +850,38 @@ ExprAnalysisResult SemanticAnalyzer::analyzeArrayAccessExpr(const ArrayAccessExp
         errorLog->addError("array index must be of type integer", s->position);
     }
 
-    return ExprAnalysisResult(Type(elementType), baseResult.isConst);
+    return ExprAnalysisResult(elementType);
+}
+
+ExprAnalysisResult SemanticAnalyzer::analyzeObjectAccessExpr(const ObjectAccessExpr* s)
+{
+    ExprAnalysisResult base = analyzeExpr(s->instance.get());
+
+    if(base.type.isError()) return {base.type};
+
+    if(!base.type.isStruct()) {
+        errorLog->addError("could not access member of a non-struct type", s->position);
+        return {PrimitiveType::Error};
+    }
+
+    // assunzione sicura:
+    // la struct è presente nella tabella, ed il prototipo non è nullptr
+    std::string struct_name = base.type.getAs<StructType>()._typename;
+    const StructPrototype* p = structTable().find(struct_name);
+
+    for(const StructMember& m : p->members) {
+        if(m.name == s->member) {
+            bool isConst = base.type.isConst ? true 
+                            : std::get<VariableSymbol>(m.symbol.category).type.isConst;
+            Type t = m.getType();
+            t.isConst = isConst;
+            return ExprAnalysisResult{t};
+        } 
+            
+    }
+
+    errorLog->addError("struct '" + struct_name + "' has no member named '" + s->member + "'", s->position);
+    return {PrimitiveType::Error};
 }
 
 ExprAnalysisResult SemanticAnalyzer::analyzeLiteralArrayExpr(const LiteralArrayExpr* s)
@@ -920,21 +956,38 @@ ExprAnalysisResult SemanticAnalyzer::analyzeCallExpr(const CallExpr* s)
 ExprAnalysisResult SemanticAnalyzer::analyzeUnaryExpr(const UnaryExpr* s)
 {
     // operator &
-    if(s->op == TokenType::Ampersand) {
-        if(!s->operand->isLValue()) {
-            errorLog->addError("could not deduce address of temporary value. operand must be lvalue.", s->position);
-            return ExprAnalysisResult{PrimitiveType::Error};
-        }
+    if(s->op == TokenType::Ampersand && !s->operand->isLValue()) {
+        errorLog->addError("could not deduce address of temporary value. operand must be lvalue.", s->position);
+        return ExprAnalysisResult{PrimitiveType::Error};
     }
 
     //recursive call
     ExprAnalysisResult operandResult = analyzeExpr(s->operand.get());
 
-    Type resultType = Type(types::unaryResultType(s->op, operandResult.type));
+    Type resultType = types::unaryResultType(s->op, operandResult.type);
 
-    if (resultType.is(PrimitiveType::Error) && !operandResult.type.is(PrimitiveType::Error)) {
-        errorLog->addError("invalid unary operator for type  " +
-                           types::toString(operandResult.type), s->position);
+    if(resultType.is(PrimitiveType::Error)) 
+    {
+        if(!operandResult.type.is(PrimitiveType::Error))
+            errorLog->addError("invalid unary operator for type " + types::toString(operandResult.type), s->position);
+        return ExprAnalysisResult{resultType};
+    }
+
+    // controllo di tipo e constness per operazioni sui puntatori
+    if(s->op == TokenType::Ampersand) 
+    {
+        if(operandResult.type.isPointer() && operandResult.type.isConst)
+            errorLog->addError("cannot take the address of a const pointer", s->position);
+
+        bool pointeeConst = operandResult.type.isPointer()
+            ? operandResult.type.getAs<PointerType>().isPointeeConst()
+            : operandResult.type.isConst;
+
+        PointerType p = resultType.getAs<PointerType>();
+        resultType = PointerType(p.base(), p.levels(), pointeeConst);
+    }
+    else if(s->op == TokenType::Star) {
+        PointerType p = operandResult.type.getAs<PointerType>();
     }
 
     return ExprAnalysisResult{resultType};
@@ -1032,6 +1085,5 @@ std::optional<Symbol> SemanticAnalyzer::lookupSymbol(Qualifiers q, const std::st
     }
     return namespaceTable->searchQualifiedName(q, name);
 }
-
 
 

@@ -21,6 +21,18 @@ namespace types::__details
         if(dest.isError() || src.isError())
             return PrimitiveType::Error;
 
+        // errore se entrambi ptr, e la sorgente ha pointee const mentre la destinazione no
+        if(src.isPointer() && dest.isPointer()) {
+            if(src.getAs<PointerType>().isPointeeConst() && !dest.getAs<PointerType>().isPointeeConst())
+                return PrimitiveType::Error;
+        }
+
+        // ptr* = const array[] -> errore
+        if(src.isArray() && src.isConst && dest.isPointer()) {
+            if(!dest.getAs<PointerType>().isPointeeConst())
+                return PrimitiveType::Error;
+        }
+
         if(types::promotionType(dest, src) == dest)
             return dest;
 

@@ -15,9 +15,8 @@
 // struttura di ritorno dell'analisi delle espressioni, racchiude i dati di analisi
 struct ExprAnalysisResult {
     ExprAnalysisResult() = default;
-    ExprAnalysisResult(const Type& t, const bool c = false) : type(t), isConst(c) {}
+    ExprAnalysisResult(const Type& t) : type(t) {}
     Type type;
-    bool isConst;
 };
 
 class SemanticAnalyzer
@@ -34,11 +33,11 @@ private:
     
     // Funzione corrente (se esiste)
     const FunctionSymbol* currentFunction = nullptr; 
+    //contatore dell'anidamento dei cicli iterativi
+    int loopDepth = 0; 
 
     ErrorLog* errorLog;
     NamespaceTable* namespaceTable;
-
-    int loopDepth = 0; //contatore dell'anidamento dei cicli iterativi
 
     void analyzeStmt(const Stmt* stmt);
 
@@ -64,6 +63,7 @@ private:
     ExprAnalysisResult analyzeOpComposedAssignmentExpr(const OpComposedAssignmentExpr* s);
     ExprAnalysisResult analyzeVariableExpr(const VariableExpr* s);
     ExprAnalysisResult analyzeArrayAccessExpr(const ArrayAccessExpr* s);
+    ExprAnalysisResult analyzeObjectAccessExpr(const ObjectAccessExpr* s);
     ExprAnalysisResult analyzeLiteralArrayExpr(const LiteralArrayExpr* s);
     ExprAnalysisResult analyzeCallExpr(const CallExpr* s);
     ExprAnalysisResult analyzeUnaryExpr(const UnaryExpr* s);

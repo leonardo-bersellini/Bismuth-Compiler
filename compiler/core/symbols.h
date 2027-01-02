@@ -13,10 +13,9 @@
 
 struct VariableSymbol {
 public:
-    explicit VariableSymbol(const Type& t, const bool& c) : type(t), isConst(c) {}
+    explicit VariableSymbol(const Type& t) : type(t) {}
     
     Type type;
-    bool isConst;
 };
 
 struct FunctionSymbol {

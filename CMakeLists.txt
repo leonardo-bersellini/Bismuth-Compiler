@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(BismuthCompiler 
-    VERSION 0.22.2
+    VERSION 0.24.0
     LANGUAGES CXX
     DESCRIPTION "Bismuth: a compiler developed in C++ and LLVM"
 )
@@ -90,9 +90,7 @@ add_library(BismuthCore STATIC
   compiler/utils/stack/template_stack.h 
   compiler/utils/stack/scope_stack.h
   compiler/utils/namespace/namespace_table.h
-  compiler/utils/pretty_print/prettyprint.h
-  compiler/utils/pretty_print/ast.h
-  compiler/utils/pretty_print/tokens.h
+  compiler/utils/pretty_print/commandline.h
 )
 
 

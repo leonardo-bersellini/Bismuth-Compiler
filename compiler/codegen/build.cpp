@@ -23,8 +23,10 @@ namespace clr = ansi::color;
 
 void CodeGenerator::emitIR()
 {
-    std::cout << "\nIR [llvm-generated]:" << std::endl;
-    std::cout << "> module status: " << llvm::verifyModule(*Module, &llvm::errs()) << std::endl;
+    std::cout << "\nLLVM IR ";
+    std::string status = llvm::verifyModule(*Module, &llvm::errs()) ? "ERROR" : "good";
+
+    std::cout << "(module status: " << status << ")" << std::endl;;
     
     std::cout << ansi::color::bright_black;
     Module->print(llvm::outs(), nullptr);
@@ -50,7 +52,7 @@ void CodeGenerator::buildTargetObj(const std::string& target_path, bool debug)
     auto TargetTriple = llvm::sys::getDefaultTargetTriple();
 
     if (llvm::verifyModule(*Module, &llvm::errs())) {
-        llvm::errs() << (clr::red + "Modulo LLVM invalido\n" + clr::reset);
+        llvm::errs() << (clr::red + "\nLLVM Module is invalid\n" + clr::reset);
         return;
     }
     Module->setTargetTriple(TargetTriple);
@@ -69,7 +71,7 @@ void CodeGenerator::buildTargetObj(const std::string& target_path, bool debug)
 
     auto TargetMachine = Target->createTargetMachine(TargetTriple, "x86-64", "", opt, RM);
     if (!TargetMachine) {
-        llvm::errs() << (clr::red + "Impossibile creare TargetMachine\n" + clr::reset);
+        llvm::errs() << (clr::red + "Error creating TargetMachine\n" + clr::reset);
         return;
     }
 
@@ -81,7 +83,7 @@ void CodeGenerator::buildTargetObj(const std::string& target_path, bool debug)
     llvm::raw_fd_ostream dest(target_path, EC, llvm::sys::fs::OF_None);
     if (EC) {
         std::cout << clr::red;
-        std::cout << "Errore apertura file:" << EC.message() << std::endl;
+        std::cout << "Error opening file: " << EC.message() << std::endl;
         std::cout << clr::reset;
         return;
     }
@@ -102,7 +104,7 @@ void CodeGenerator::buildTargetObj(const std::string& target_path, bool debug)
 
     std::cout << clr::bright_black << std::endl;
     std::cout << "Target triple:" << TargetTriple << std::endl;
-    std::cout << "Numero funzioni nel modulo:" << Module->size() << std::endl;
+    std::cout << "Functions in module:" << Module->size() << std::endl;
     std::cout << "dest.has_error():" << dest.has_error() << std::endl;
 
     std::cout << clr::reset << std::endl;

@@ -92,7 +92,8 @@ enum class TokenType {
     Semicolon,  //;
     Colon,      //:
     ColonColon, //::
-    Comma,
+    Comma,      //,
+    Dot,        //.
 
     PreprocessorDirective,
 
@@ -169,6 +170,7 @@ namespace
         {TokenType::Colon,  ":"},
         {TokenType::ColonColon, "::"},
         {TokenType::Comma,","},
+        {TokenType::Dot, "."},
         {TokenType::PreprocessorDirective, "#directive"},
         {TokenType::EndOfFile,"EOF"},
         {TokenType::Unknown,"unknown"},

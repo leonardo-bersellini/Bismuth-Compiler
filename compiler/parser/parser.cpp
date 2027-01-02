@@ -160,8 +160,8 @@ std::unique_ptr<Stmt> Parser::parseStatement()
     {
         //Dichiarazione const
 
-        if(peek(1).type == TokenType::TypeKeyword) {
-            return parseDeclarationStmt(true);
+        if(peek(1).type == TokenType::TypeKeyword || peek(1).type == TokenType::Identifier) {
+            return parseDeclarationStmt();
         } else {
             errorLog->addError("expected declaration after const keyword", peek().position);
             advance(); //consuma const
@@ -310,14 +310,17 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
 
 Type Parser::parseDeclarationType()
 {
-    auto parsePointerType = [&]() -> Type 
+    bool isConst = check(TokenType::ConstKeyword);
+    if(isConst) advance();
+
+    auto parsePointerType = [&]() -> Type
     {
         PrimitiveType base = types::toPrimitiveType(advance().lexeme);
         int depth = 0;
         while(check(TokenType::Star)) {
             advance(); depth++;
         }
-        return PointerType(base, depth);
+        return Type{PointerType(base, depth, isConst), isConst};
     };
 
     if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword)) 
@@ -325,17 +328,17 @@ Type Parser::parseDeclarationType()
         // array o tipo primitivo
 
         if(peek(1).type == TokenType::LBracket) 
-            return parseArrayType();
+            return parseArrayType(isConst);
 
         if(peek(1).type == TokenType::Star)
             return parsePointerType();
 
-        return Type{types::toPrimitiveType(advance().lexeme)};
+        return Type{types::toPrimitiveType(advance().lexeme), isConst};
     }
 
     if(check(TokenType::Identifier))
     {
-        return Type{StructType(advance().lexeme)};
+        return Type{StructType(advance().lexeme), isConst};
     }
 
     errorLog->addError("expected a type", peek().position);
@@ -347,7 +350,7 @@ Type Parser::parseDeclarationType()
  *  analizzando i token correnti e segnalando eventuali errori.
  */
 
-Type Parser::parseArrayType()
+Type Parser::parseArrayType(const bool isConst)
 {
     PrimitiveType elementType = types::toPrimitiveType(advance().lexeme); //type keyword
 
@@ -356,7 +359,7 @@ Type Parser::parseArrayType()
     // conversione di int[] a puntatore
     if(check(TokenType::RBracket)) {
         advance();
-        return PointerType(elementType); 
+        return Type{PointerType(elementType, 1, isConst), isConst}; 
     }
 
     auto size_expr = parseExpr();
@@ -377,7 +380,7 @@ Type Parser::parseArrayType()
         }
 
         ArrayType arr(elementType, static_cast<std::size_t>(d->value));
-        return Type{arr};
+        return Type{arr, isConst};
     };
 
     if(auto d = dynamic_cast<const NumberExpr*>(size_expr.get())) 
@@ -452,12 +455,10 @@ QualifiedName Parser::resolveQualifiedName()
  * ovvero int x; e int x = 5;
  */
 
-std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
+std::unique_ptr<Stmt> Parser::parseDeclarationStmt()
 {
-    if(isConstDeclaration) advance(); //consuma 'const'
-
     //costruzione del tipo
-    const Type type = parseDeclarationType();
+    Type type = parseDeclarationType();
 
     if(type.isError() || type.is(PrimitiveType::Void)) 
     {
@@ -471,7 +472,6 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
     //creazione dello stmt
     auto d = make_unique_stmt<DeclarationStmt>();
     d->type = std::move(type);
-    d->isConst = isConstDeclaration;
     d->initializer = nullptr;
 
     // lettura del nome (identifier)
@@ -543,12 +543,6 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
 
     while(!atListEnd())
     {
-        bool isConst = false;
-        if(check(TokenType::ConstKeyword)) {
-            advance();
-            isConst = true;
-        }
-
         Type paramType = parseDeclarationType();
 
         if(paramType.is(PrimitiveType::Void)) {
@@ -564,7 +558,7 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
         } 
         else {
             std::string paramName = advance().lexeme;  // legge il nome del parametro
-            params.push_back(FunctionParam(paramType, paramName, isConst));
+            params.push_back(FunctionParam(paramType, paramName));
         }
 
         if(!check(TokenType::RParen)) expect(TokenType::Comma, true);
@@ -1004,6 +998,20 @@ std::unique_ptr<Expr> Parser::parseAssignment()
         if(auto varExpr = dynamic_cast<const VariableExpr*>(target.get())) {
             name = varExpr->name;
         }
+        else if(auto obj = dynamic_cast<const ObjectAccessExpr*>(target.get())) {
+            name = obj->member;
+        }
+        else if(auto un = dynamic_cast<const UnaryExpr*>(target.get())) {
+            if(un->op == TokenType::Star) {//ptr deref (*p)
+                if(auto var = dynamic_cast<const VariableExpr*>(un->operand.get()))
+                    name = var->name;
+            }
+        }
+        else if(auto arr = dynamic_cast<const ArrayAccessExpr*>(target.get())) {
+            if(auto v = dynamic_cast<const VariableExpr*>(arr->base.get())) {
+                name = v->name;
+            }
+        }
 
         auto assign = make_unique_expr<AssignmentExpr>();
         assign->target_name = std::move(name);
@@ -1231,21 +1239,11 @@ std::unique_ptr<Expr> Parser::parseFactor()
     {
         auto nameInfo = resolveQualifiedName();
 
-        if(check(TokenType::LParen))
-        {
-            // Call Expr
-            return parseFunctionCallExpr(nameInfo);
-        }
-        else if(check(TokenType::LBracket))
-        {
-            // Accesso a indice di un array
-            return parseArrayAccessExpr(nameInfo);
-        }
-        else {
-            // Variabile
-            return parseVariableExpr(nameInfo);
-        }
+        auto primary = check(TokenType::LParen)
+                ? parseFunctionCallExpr(nameInfo)
+                : parseVariableExpr(nameInfo);
 
+        return parsePostfix(std::move(primary));
     }
     
     // Parentesi
@@ -1255,7 +1253,7 @@ std::unique_ptr<Expr> Parser::parseFactor()
 
         auto expr = parseExpr(); //call ricorsiva
         expect(TokenType::RParen, true);
-        return expr;
+        return parsePostfix(std::move(expr));
     }
 
     // Operatori unari - il + è considerato solo per non generare errore
@@ -1378,22 +1376,6 @@ std::unique_ptr<Expr> Parser::parseFunctionCallExpr(QualifiedName nameInfo)
     return call;
 }
 
-std::unique_ptr<Expr> Parser::parseArrayAccessExpr(QualifiedName nameInfo)
-{
-    auto base = make_unique_expr<VariableExpr>();
-    base->name = nameInfo.name; 
-    base->qualifiers = nameInfo.qualifiers;
-        
-    expect(TokenType::LBracket, true);
-    auto index = parseExpr();
-    expect(TokenType::RBracket, true);
-
-    auto arrAccess = make_unique_expr<ArrayAccessExpr>();
-    arrAccess->base = std::move(base);
-    arrAccess->index = std::move(index);
-    return arrAccess;
-}
-
 std::unique_ptr<Expr> Parser::parseVariableExpr(QualifiedName nameInfo)
 {
     auto variableExpr = make_unique_expr<VariableExpr>();
@@ -1404,10 +1386,64 @@ std::unique_ptr<Expr> Parser::parseVariableExpr(QualifiedName nameInfo)
 
 std::unique_ptr<Expr> Parser::parseUnaryOpExpr()
 {
-    TokenType op = advance().type; //consuma il token '-' o '+'
+    TokenType op = advance().type; //es. '+', '-', '!'
 
     auto unaryExpr = make_unique_expr<UnaryExpr>();
     unaryExpr->op = op;
     unaryExpr->operand = parseFactor(); //call ricorsiva
     return unaryExpr;
 }
+
+/*
+ * Parsing postfix
+ * Questa espressioni possono trovarsi concatenate ad altre espressioni.
+ * Per tanto, il parsing deve essere eseguito partendo da un'espressione primaria
+ * che viene utilizzata come base per altre espressioni, se ve ne si trovano di concatenate.
+ * Il tutto è gestito dall'helper parsePostfix, che appunto prende l'espressione primaria come
+ * parametro e richiama il parsing delle espressioni che vi sono collegate.
+ * 
+ * es.  struct.member[i].submember = x; 
+ */
+
+std::unique_ptr<Expr> Parser::parsePostfix(std::unique_ptr<Expr> expr)
+{
+    while(true)
+    {
+        if(check(TokenType::LBracket))
+            expr = parseArrayAccessExpr(std::move(expr));
+        else if(check(TokenType::Dot))
+            expr = parseObjectAccessExpr(std::move(expr));
+        else
+            return expr;
+    }
+}
+
+// parte aspettandosi un token '[', la base è l'array a cui si accede
+std::unique_ptr<Expr> Parser::parseArrayAccessExpr(std::unique_ptr<Expr> base)
+{
+    advance(); // [
+
+    auto arrAccess = make_unique_expr<ArrayAccessExpr>();
+    arrAccess->base = std::move(base);
+    arrAccess->index = parseExpr();
+    expect(TokenType::RBracket, true);
+
+    return arrAccess;
+}
+
+// parte aspettandosi un token '.', la base è l'instanza a cui si accede
+std::unique_ptr<Expr> Parser::parseObjectAccessExpr(std::unique_ptr<Expr> base)
+{
+    advance(); // .
+
+    std::string member = peek().lexeme;
+    if(!expect(TokenType::Identifier))
+        return make_unique_expr<ErrorExpr>();
+
+    auto access = make_unique_expr<ObjectAccessExpr>();
+    access->instance = std::move(base);
+    access->member = std::move(member);
+
+    return access;
+}
+
