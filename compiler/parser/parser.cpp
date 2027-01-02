@@ -308,7 +308,7 @@ std::unique_ptr<Stmt> Parser::parseBranchBody()
  * complessi, come per le strutture.
  */
 
-Type Parser::parseDeclarationType()
+Type Parser::parseDeclarationType(bool isConst)
 {
     auto parsePointerType = [&]() -> Type 
     {
@@ -317,7 +317,7 @@ Type Parser::parseDeclarationType()
         while(check(TokenType::Star)) {
             advance(); depth++;
         }
-        return PointerType(base, depth);
+        return PointerType(base, depth, isConst);
     };
 
     if(check(TokenType::TypeKeyword) || check(TokenType::VoidKeyword)) 
@@ -325,7 +325,7 @@ Type Parser::parseDeclarationType()
         // array o tipo primitivo
 
         if(peek(1).type == TokenType::LBracket) 
-            return parseArrayType();
+            return parseArrayType(isConst);
 
         if(peek(1).type == TokenType::Star)
             return parsePointerType();
@@ -347,7 +347,7 @@ Type Parser::parseDeclarationType()
  *  analizzando i token correnti e segnalando eventuali errori.
  */
 
-Type Parser::parseArrayType()
+Type Parser::parseArrayType(bool isConst)
 {
     PrimitiveType elementType = types::toPrimitiveType(advance().lexeme); //type keyword
 
@@ -356,7 +356,7 @@ Type Parser::parseArrayType()
     // conversione di int[] a puntatore
     if(check(TokenType::RBracket)) {
         advance();
-        return PointerType(elementType); 
+        return PointerType(elementType, 1, isConst); 
     }
 
     auto size_expr = parseExpr();
@@ -457,7 +457,7 @@ std::unique_ptr<Stmt> Parser::parseDeclarationStmt(bool isConstDeclaration)
     if(isConstDeclaration) advance(); //consuma 'const'
 
     //costruzione del tipo
-    const Type type = parseDeclarationType();
+    Type type = parseDeclarationType(isConstDeclaration);
 
     if(type.isError() || type.is(PrimitiveType::Void)) 
     {
@@ -549,7 +549,7 @@ std::unique_ptr<Stmt> Parser::parseFunctionStmt()
             isConst = true;
         }
 
-        Type paramType = parseDeclarationType();
+        Type paramType = parseDeclarationType(isConst);
 
         if(paramType.is(PrimitiveType::Void)) {
             errorLog->addError("function parameter cannot be of type void", peek().position);

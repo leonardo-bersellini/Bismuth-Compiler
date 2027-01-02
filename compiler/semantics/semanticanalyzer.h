@@ -34,11 +34,11 @@ private:
     
     // Funzione corrente (se esiste)
     const FunctionSymbol* currentFunction = nullptr; 
+    //contatore dell'anidamento dei cicli iterativi
+    int loopDepth = 0; 
 
     ErrorLog* errorLog;
     NamespaceTable* namespaceTable;
-
-    int loopDepth = 0; //contatore dell'anidamento dei cicli iterativi
 
     void analyzeStmt(const Stmt* stmt);
 
@@ -72,6 +72,7 @@ private:
 
     bool allPathsReturn(const Stmt* stmt) const;
     std::optional<Symbol> lookupSymbol(Qualifiers q, const std::string& name);
+    bool discardsArrayConst(const Type& dest, const ExprAnalysisResult& src) const;
 };
 
 #endif // SEMANTICANALYZER_H

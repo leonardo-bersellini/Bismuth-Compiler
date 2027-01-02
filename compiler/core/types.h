@@ -33,12 +33,15 @@ struct Type; //forward
 
 struct PointerType
 {
-    PointerType() : pointingType(PrimitiveType::Error), depth(1) {}
-    PointerType(PrimitiveType t, std::size_t d = 1)
-        : pointingType(t), depth(d == 0 ? 1 : d) {}
+    PointerType() : pointingType(PrimitiveType::Error), depth(1) 
+    {}
+    PointerType(PrimitiveType t, std::size_t d = 1, bool pointeeConst = false)
+        : pointingType(t), depth(d == 0 ? 1 : d), pointeeConst(pointeeConst) 
+    {}
 
     PrimitiveType base() const { return pointingType; }
     std::size_t levels() const { return depth; }
+    bool isPointeeConst() const { return pointeeConst; }
 
     Type pointee() const; //forward
 
@@ -47,6 +50,7 @@ struct PointerType
 private:
     PrimitiveType pointingType;
     std::size_t depth;
+    bool pointeeConst = false;
 };
 
 // assegnabile a qualsiasi pointertype e a null'altro.
@@ -173,7 +177,7 @@ public:
 
 inline Type PointerType::pointee() const
 {
-    if(depth > 1) return Type(PointerType(pointingType, depth - 1));
+    if(depth > 1) return Type(PointerType(pointingType, depth - 1, pointeeConst));
     return Type(pointingType);
 }
 
@@ -212,7 +216,8 @@ inline std::string types::toString(const Type& type)
             return "Unknown";
         },
         [](const PointerType& p) -> std::string {
-            return types::toString(p.pointee()) + "*";
+            std::string _const = p.isPointeeConst() ? "const " : "";
+            return _const + types::toString(p.pointee()) + "*";
         },
         [](const NullType& n) -> std::string {
             return "nullptr";
